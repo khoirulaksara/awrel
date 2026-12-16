@@ -1,47 +1,30 @@
-/* @import "tailwindcss"; */
-/* @import "../../../../vendor/filament/filament/resources/css/theme.css"; */
-
-/*
- * Explicitly tell Tailwind v4 to scan Awrel views for class names.
- * Without this, classes used only in Awrel Blade templates (like
- * grid, flex, gap, rounded-2xl on the settings page) won't be generated
- * because vendor/ is in .gitignore and skipped by auto-detection.
- */
-@source "../../../views/vendor/awrel";
-@source "../../../../vendor/khoirulaksara/awrel/resources/views";
-
 /*
  * AWREL THEME — Filament v5 Premium Dashboard Theme
  *
+ * Pure modern CSS (zero build step required when loaded via FilamentAsset).
  * Features:
- *   Full-width layout | Dark/Light mode | Animated sidebar & chevron
- *   Animated notification bell | Skeleton loaders
- *   Sticky table actions (opt-in) | Loading bar | Favicon spinner (opt-in)
- *   Disabled button shake | Glassmorphism topbar
- *   Dynamic color picker, font & radius settings
- *
- * Primary colors are injected dynamically via HookRegistrar render hook.
- * This file provides structural CSS and animations.
+ *   Full-width layout | Dark/Light mode | One-Click Presets UI
+ *   UI Density (compact/comfortable/spacious) | Topbar & Card Surface Styles
+ *   Zen Focus Mode | Keyboard Shortcuts Dialog | Scroll-to-Top Progress Ring
+ *   Animated sidebar & bell | Skeleton loaders | Sticky table actions
+ *   Loading bar | Favicon spinner | Disabled button shake | Offline/Online banner
  */
 
 /* ═══════════════════════════════════════════════
    1. THEME VARIABLES
    ═══════════════════════════════════════════════ */
 
-@theme {
-    /* — Fonts — */
+:root {
     --font-sans:
         "Plus Jakarta Sans", "Satoshi", ui-sans-serif, system-ui, sans-serif,
         "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
         "Noto Color Emoji";
 
-    /* — Premium rounded corners (overridable) — */
     --rounded-xl: 0.875rem;
     --rounded-2xl: 1.25rem;
     --rounded-3xl: 1.5rem;
     --rounded-4xl: 2rem;
 
-    /* — Gray scale (cool, modern) — */
     --color-gray-50: rgb(249 250 251);
     --color-gray-100: rgb(243 244 246);
     --color-gray-200: rgb(229 231 235);
@@ -54,25 +37,15 @@
     --color-gray-900: rgb(17 24 39);
     --color-gray-950: rgb(3 7 18);
 
-    /* — Dark mode surfaces (sidebar, cards, etc.) — */
-    --color-dark-50: rgb(240 240 240);
-    --color-dark-100: rgb(220 220 220);
-    --color-dark-200: rgb(190 190 190);
-    --color-dark-300: rgb(160 160 160);
-    --color-dark-400: rgb(110 110 110);
-    --color-dark-500: rgb(60 60 60);
-    --color-dark-600: rgb(40 40 40);
-    --color-dark-700: rgb(20 20 20);
-    --color-dark-800: rgb(10 10 10);
-    --color-dark-900: rgb(5 5 5);
-    --color-dark-950: rgb(3 3 3);
+    --awrel-cell-py: 0.85rem;
+    --awrel-cell-px: 1rem;
+    --awrel-section-p: 1.5rem;
 }
 
 /* ═══════════════════════════════════════════════
-   2. FULL-WIDTH LAYOUT
+   2. FULL-WIDTH LAYOUT & SIDEBAR
    ═══════════════════════════════════════════════ */
 
-/* Remove max-width & mx-auto from main content */
 .fi-main {
     max-width: none !important;
     margin-left: 0 !important;
@@ -95,28 +68,22 @@
     }
 }
 
-/* Sidebar — thin border separator */
 .fi-sidebar.fi-sidebar-open {
     box-shadow: none;
     border-right: 1px solid var(--color-gray-200);
+    width: var(--awrel-sidebar-width, 16rem) !important;
 }
 
 .dark .fi-sidebar.fi-sidebar-open {
     border-right-color: var(--color-gray-800);
 }
 
-/* Sidebar width — uses injected CSS var */
-.fi-sidebar.fi-sidebar-open {
-    width: var(--awrel-sidebar-width, 16rem) !important;
-}
-
-/* Header — full width tanpa max-width */
 .fi-header {
     max-width: none !important;
 }
 
 /* ═══════════════════════════════════════════════
-   3. DARK MODE — GLOBAL OVERRIDE
+   3. SURFACE & COLOR HARMONY (LIGHT / DARK)
    ═══════════════════════════════════════════════ */
 
 .fi-body {
@@ -127,259 +94,704 @@
     background-color: color-mix(in srgb, var(--primary-950), #09090b 70%) !important;
 }
 
-/* Card & panel */
+/* Card & panel base */
 .fi-section:not(.fi-section-not-contained),
 .fi-wi-stats-overview-stat,
 .fi-ta-ctn {
-    @apply border-gray-200 bg-white shadow-xs dark:border-gray-800 dark:bg-gray-900;
+    border-color: var(--color-gray-200);
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-/* --- Light Mode theme-matching containers and elements --- */
-html:not(.dark) .fi-section:not(.fi-section-not-contained),
-html:not(.dark) .fi-wi-stats-overview-stat,
-html:not(.dark) .fi-ta-ctn,
+.dark .fi-section:not(.fi-section-not-contained),
+.dark .fi-wi-stats-overview-stat,
+.dark .fi-ta-ctn {
+    border-color: var(--color-gray-800);
+    background-color: var(--color-gray-900);
+}
+
+/* Elevated card surface (default) */
+html:not(.dark)[data-awrel-card-style="elevated"] .fi-section:not(.fi-section-not-contained),
+html:not(.dark)[data-awrel-card-style="elevated"] .fi-wi-stats-overview-stat,
+html:not(.dark)[data-awrel-card-style="elevated"] .fi-ta-ctn,
+html:not(.dark):not([data-awrel-card-style]) .fi-section:not(.fi-section-not-contained),
+html:not(.dark):not([data-awrel-card-style]) .fi-wi-stats-overview-stat,
+html:not(.dark):not([data-awrel-card-style]) .fi-ta-ctn,
 html:not(.dark) .fi-dropdown-panel,
 html:not(.dark) .fi-modal-window {
     background-color: color-mix(in srgb, var(--primary-100), white 93%) !important;
     border-color: color-mix(in srgb, var(--primary-200), transparent 50%) !important;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02), 0 1px 3px rgba(0, 0, 0, 0.01) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03), 0 1px 3px rgba(0, 0, 0, 0.015) !important;
 }
 
-/* --- Dark Mode theme-matching containers and elements --- */
-.dark .fi-section:not(.fi-section-not-contained),
-.dark .fi-wi-stats-overview-stat,
-.dark .fi-ta-ctn,
+.dark[data-awrel-card-style="elevated"] .fi-section:not(.fi-section-not-contained),
+.dark[data-awrel-card-style="elevated"] .fi-wi-stats-overview-stat,
+.dark[data-awrel-card-style="elevated"] .fi-ta-ctn,
+.dark:not([data-awrel-card-style]) .fi-section:not(.fi-section-not-contained),
+.dark:not([data-awrel-card-style]) .fi-wi-stats-overview-stat,
+.dark:not([data-awrel-card-style]) .fi-ta-ctn,
 .dark .fi-dropdown-panel,
 .dark .fi-modal-window {
     background-color: color-mix(in srgb, var(--primary-900), #111827 80%) !important;
     border-color: color-mix(in srgb, var(--primary-800), #1f2937 60%) !important;
 }
 
-/* Light mode table header rows & search container */
+/* Bordered card surface (Ultra-light Next.js / Vercel style) */
+html:not(.dark)[data-awrel-card-style="bordered"] .fi-body {
+    background-color: #fafafa !important;
+}
+
+.dark[data-awrel-card-style="bordered"] .fi-body {
+    background-color: #09090b !important;
+}
+
+html:not(.dark)[data-awrel-card-style="bordered"] .fi-sidebar {
+    background-color: #ffffff !important;
+    border-right-color: #e4e4e7 !important;
+}
+
+.dark[data-awrel-card-style="bordered"] .fi-sidebar {
+    background-color: #09090b !important;
+    border-right-color: #27272a !important;
+}
+
+html:not(.dark)[data-awrel-card-style="bordered"] .fi-section:not(.fi-section-not-contained),
+html:not(.dark)[data-awrel-card-style="bordered"] .fi-wi-stats-overview-stat,
+html:not(.dark)[data-awrel-card-style="bordered"] .fi-ta-ctn {
+    background-color: #ffffff !important;
+    border: 1px solid #e4e4e7 !important;
+    box-shadow: none !important;
+}
+
+.dark[data-awrel-card-style="bordered"] .fi-section:not(.fi-section-not-contained),
+.dark[data-awrel-card-style="bordered"] .fi-wi-stats-overview-stat,
+.dark[data-awrel-card-style="bordered"] .fi-ta-ctn {
+    background-color: #0a0a0c !important;
+    border: 1px solid #27272a !important;
+    box-shadow: none !important;
+}
+
+/* Glass card surface */
+html:not(.dark)[data-awrel-card-style="glass"] .fi-section:not(.fi-section-not-contained),
+html:not(.dark)[data-awrel-card-style="glass"] .fi-wi-stats-overview-stat,
+html:not(.dark)[data-awrel-card-style="glass"] .fi-ta-ctn {
+    background-color: rgba(255, 255, 255, 0.72) !important;
+    border: 1px solid rgba(255, 255, 255, 0.65) !important;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04) !important;
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+
+.dark[data-awrel-card-style="glass"] .fi-section:not(.fi-section-not-contained),
+.dark[data-awrel-card-style="glass"] .fi-wi-stats-overview-stat,
+.dark[data-awrel-card-style="glass"] .fi-ta-ctn {
+    background-color: rgba(17, 24, 39, 0.68) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28) !important;
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+
+/* Table headers, inputs, and sidebar harmony */
 html:not(.dark) .fi-ta-header-ctn,
 html:not(.dark) .fi-ta-header-groups-row,
 html:not(.dark) .fi-ta-empty-state {
     background-color: color-mix(in srgb, var(--primary-100), white 96%) !important;
 }
 
-/* Dark mode table header rows & search container */
 .dark .fi-ta-header-ctn,
 .dark .fi-ta-header-groups-row,
 .dark .fi-ta-empty-state {
     background-color: color-mix(in srgb, var(--primary-950), #111827 92%) !important;
 }
 
-/* Light mode input fields & selects */
-html:not(.dark) .fi-input-wrapper {
-    background-color: color-mix(in srgb, var(--primary-100), white 96%) !important;
-    border-color: color-mix(in srgb, var(--primary-200), transparent 40%) !important;
+/* Unified single-border input groups (.fi-input-wrp) */
+.fi-input-wrp {
+    border-radius: min(var(--awrel-border-radius, 0.75rem), 0.75rem);
 }
 
-/* Dark mode input fields & selects */
-.dark .fi-input-wrapper {
-    background-color: color-mix(in srgb, var(--primary-950), #111827 90%) !important;
-    border-color: color-mix(in srgb, var(--primary-800), #1f2937 60%) !important;
+.fi-input-wrp .fi-input,
+.fi-input-wrp input,
+.fi-input-wrp select,
+.fi-input-wrp textarea {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    border-radius: 0 !important;
 }
 
-/* Light mode sidebar background matching the theme */
+.fi-input-wrp .fi-input:focus,
+.fi-input-wrp .fi-input:focus-visible,
+.fi-input-wrp input:focus,
+.fi-input-wrp input:focus-visible,
+.fi-input-wrp select:focus,
+.fi-input-wrp select:focus-visible,
+.fi-input-wrp textarea:focus,
+.fi-input-wrp textarea:focus-visible,
+.fi-input-wrp button:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+html:not(.dark) .fi-input-wrp {
+    background-color: #ffffff !important;
+}
+
+.dark .fi-input-wrp {
+    background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
 html:not(.dark) .fi-sidebar {
     background-color: color-mix(in srgb, var(--primary-100), white 90%) !important;
     border-right-color: color-mix(in srgb, var(--primary-200), transparent 50%) !important;
 }
 
-/* Dark mode sidebar background matching the theme */
 .dark .fi-sidebar {
     background-color: color-mix(in srgb, var(--primary-950), #111827 85%) !important;
     border-right-color: color-mix(in srgb, var(--primary-800), #1f2937 60%) !important;
 }
 
-/* Table */
-.fi-ta-table {
-    @apply divide-gray-200 dark:divide-gray-800;
-}
-
 .fi-ta-header-cell,
 .fi-ta-cell {
-    @apply text-gray-600 dark:text-gray-400;
+    color: var(--color-gray-600);
 }
 
-/* Dropdown & modal */
-.fi-dropdown-panel,
-.fi-modal-window {
-    @apply bg-white dark:bg-gray-900;
+.dark .fi-ta-header-cell,
+.dark .fi-ta-cell {
+    color: var(--color-gray-400);
 }
 
 /* ═══════════════════════════════════════════════
-   4. CUSTOM ANIMATIONS & UTILITIES
+   4. UI DENSITY MODES
    ═══════════════════════════════════════════════ */
 
-/* — Animated notification bell — */
+html[data-awrel-density="compact"] .fi-ta-cell,
+html[data-awrel-density="compact"] .fi-ta-header-cell {
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+}
+
+html[data-awrel-density="compact"] .fi-section-content {
+    padding: 1rem !important;
+}
+
+html[data-awrel-density="compact"] .fi-wi-stats-overview-stat {
+    padding: 0.9rem 1rem !important;
+}
+
+html[data-awrel-density="spacious"] .fi-ta-cell,
+html[data-awrel-density="spacious"] .fi-ta-header-cell {
+    padding-top: 1.1rem !important;
+    padding-bottom: 1.1rem !important;
+}
+
+html[data-awrel-density="spacious"] .fi-section-content {
+    padding: 1.85rem !important;
+}
+
+html[data-awrel-density="spacious"] .fi-wi-stats-overview-stat {
+    padding: 1.65rem !important;
+}
+
+/* ═══════════════════════════════════════════════
+   5. ANIMATIONS & MICRO-INTERACTIONS
+   ═══════════════════════════════════════════════ */
+
 @keyframes awrel-ring {
-    0% {
-        transform: rotate(0deg);
-    }
-    2% {
-        transform: rotate(30deg);
-    }
-    4% {
-        transform: rotate(-28deg);
-    }
-    6% {
-        transform: rotate(34deg);
-    }
-    8% {
-        transform: rotate(-32deg);
-    }
-    10% {
-        transform: rotate(30deg);
-    }
-    12% {
-        transform: rotate(-28deg);
-    }
-    14% {
-        transform: rotate(26deg);
-    }
-    16% {
-        transform: rotate(-24deg);
-    }
-    18% {
-        transform: rotate(22deg);
-    }
-    20% {
-        transform: rotate(-20deg);
-    }
-    22% {
-        transform: rotate(18deg);
-    }
-    24% {
-        transform: rotate(-16deg);
-    }
-    26% {
-        transform: rotate(14deg);
-    }
-    28% {
-        transform: rotate(-12deg);
-    }
-    30% {
-        transform: rotate(10deg);
-    }
-    32% {
-        transform: rotate(-8deg);
-    }
-    34% {
-        transform: rotate(6deg);
-    }
-    36% {
-        transform: rotate(-4deg);
-    }
-    38% {
-        transform: rotate(2deg);
-    }
-    40% {
-        transform: rotate(0deg);
-    }
-    100% {
-        transform: rotate(0deg);
-    }
+    0% { transform: rotate(0deg); }
+    4% { transform: rotate(28deg); }
+    8% { transform: rotate(-26deg); }
+    12% { transform: rotate(22deg); }
+    16% { transform: rotate(-18deg); }
+    20% { transform: rotate(14deg); }
+    24% { transform: rotate(-10deg); }
+    28% { transform: rotate(6deg); }
+    32% { transform: rotate(-3deg); }
+    36%, 100% { transform: rotate(0deg); }
 }
 
-/* — Disabled button shake — */
 @keyframes awrel-shake {
-    0%,
-    100% {
-        transform: translateX(0);
-    }
-    10%,
-    30%,
-    50%,
-    70%,
-    90% {
-        transform: translateX(-5px);
-    }
-    20%,
-    40%,
-    60%,
-    80% {
-        transform: translateX(5px);
-    }
+    0%, 100% { transform: translateX(0); }
+    15%, 45%, 75% { transform: translateX(-5px); }
+    30%, 60%, 90% { transform: translateX(5px); }
 }
 
-/* — Pulse for skeleton — */
 @keyframes awrel-pulse {
-    0%,
-    100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.4;
-    }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
 }
 
-/* — Utilities — */
 @keyframes awrel-fade-in {
     from { opacity: 0; transform: translateY(4px); }
-    to   { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes awrel-spin {
     to { transform: rotate(360deg); }
 }
 
-@utility duration-350 {
-    transition-duration: 350ms;
+.animate-ring {
+    animation: awrel-ring 1.8s ease-in-out;
 }
 
-@utility animate-ring {
-    animation: awrel-ring 2s ease-in-out;
+.animate-shake {
+    animation: awrel-shake 0.45s ease-in-out;
 }
 
-@utility animate-shake {
-    animation: awrel-shake 0.5s ease-in-out;
+.awrel-btn-spinner {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 9999px;
+    animation: awrel-spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 0.35rem;
 }
 
-@utility sidebar-expanded {
-    width: var(--awrel-sidebar-width, 16rem);
-}
-
-@utility sidebar-collapsed {
-    width: 72px;
-}
-
-@utility chevron-rotated {
-    transform: rotate(180deg);
-}
-
-@utility chevron-normal {
-    transform: rotate(0deg);
-}
-
-/* ═══════════════════════════════════════════════
-   5. SIDEBAR & CHEVRON ANIMATION
-   ═══════════════════════════════════════════════ */
-
+/* Sidebar & chevron transitions */
 .fi-sidebar {
-    @apply transition-all duration-300 ease-in-out;
+    transition: width 300ms ease-in-out, transform 300ms ease-in-out, background-color 200ms ease;
 }
 
-/* Chevron rotation pada sidebar collapse button */
 .fi-sidebar-close-collapse-sidebar-btn svg {
-    @apply transition-transform duration-300 ease-in-out;
+    transition: transform 300ms ease-in-out;
 }
 
 .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-close-collapse-sidebar-btn svg {
     transform: rotate(180deg);
 }
 
-/* ═══════════════════════════════════════════════
-   6. ANIMATED NOTIFICATION BELL
-   ═══════════════════════════════════════════════ */
-
+/* Animated notification bell */
 .fi-topbar .fi-icon-btn[type="button"]:hover .fi-icon {
-    animation: awrel-ring 2s ease-in-out;
+    animation: awrel-ring 1.8s ease-in-out;
+}
+
+/* Stat card hover lift */
+.fi-wi-stats-overview-stat {
+    transition: transform 200ms ease-out, box-shadow 200ms ease-out;
+}
+
+.fi-wi-stats-overview-stat:hover {
+    transform: translateY(-2px);
+}
+
+/* Accessible focus ring (skip inner controls inside Filament input wrappers to prevent double borders) */
+:focus-visible:not(.fi-input):not(.fi-input-wrp *) {
+    outline: 2px solid var(--color-primary-500, #f59e0b);
+    outline-offset: 2px;
 }
 
 /* ═══════════════════════════════════════════════
-   7. AUTOMATIC TABLE SKELETON LOADER
+   6. TOPBAR STYLES (GLASS / SOLID / MINIMAL)
+   ═══════════════════════════════════════════════ */
+
+.fi-topbar-ctn {
+    background: transparent !important;
+    background-color: transparent !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+.fi-topbar {
+    --tw-ring-color: transparent !important;
+}
+
+/* Glassmorphism (default) */
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar {
+    background: color-mix(in srgb, var(--primary-500) 72%, transparent) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--primary-600) 30%, transparent) !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+}
+
+.dark[data-awrel-topbar-style="glass"] .fi-topbar,
+.dark:not([data-awrel-topbar-style]) .fi-topbar {
+    background: color-mix(in srgb, var(--primary-950) 68%, transparent) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--primary-800) 25%, transparent) !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+}
+
+/* Solid topbar */
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar {
+    background: var(--primary-600) !important;
+    border-bottom: 1px solid var(--primary-700) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08) !important;
+}
+
+.dark[data-awrel-topbar-style="solid"] .fi-topbar {
+    background: color-mix(in srgb, var(--primary-950), #09090b 45%) !important;
+    border-bottom: 1px solid var(--color-gray-800) !important;
+}
+
+/* Minimal topbar (Fast 120fps lightweight header) */
+html:not(.dark)[data-awrel-topbar-style="minimal"] .fi-topbar {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border-bottom: 1px solid #e4e4e7 !important;
+    box-shadow: none !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.dark[data-awrel-topbar-style="minimal"] .fi-topbar {
+    background: rgba(9, 9, 11, 0.88) !important;
+    border-bottom: 1px solid #27272a !important;
+    box-shadow: none !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+}
+
+/* Optimistic instant active state on sidebar/topbar link click */
+a.fi-sidebar-item-btn.is-awrel-pending,
+a.fi-topbar-item-btn.is-awrel-pending {
+    background-color: color-mix(in srgb, var(--color-primary-500, #18181b) 10%, transparent) !important;
+    opacity: 0.85;
+    transition: background-color 80ms ease;
+}
+
+/* White text on primary-tinted topbars (glass & solid in light mode) */
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-breadcrumbs ol li,
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-breadcrumbs ol li a,
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-breadcrumbs ol li .fi-icon,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-breadcrumbs ol li,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-breadcrumbs ol li a,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-breadcrumbs ol li .fi-icon,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-breadcrumbs ol li,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-breadcrumbs ol li a,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-breadcrumbs ol li .fi-icon {
+    color: rgba(255, 255, 255, 0.95) !important;
+}
+
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-topbar-item-label,
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-topbar-item-icon,
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-topbar-group-toggle-icon,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-topbar-item-label,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-topbar-item-icon,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-topbar-group-toggle-icon,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-topbar-item-label,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-topbar-item-icon,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-topbar-group-toggle-icon {
+    color: rgba(255, 255, 255, 0.92) !important;
+}
+
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-icon-btn,
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-logo,
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-user-menu button span,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-icon-btn,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-logo,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-user-menu button span,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-icon-btn,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-logo,
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-user-menu button span {
+    color: rgba(255, 255, 255, 0.95) !important;
+}
+
+/* Position sidebar toggle button after logo */
+.fi-topbar-start {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.75rem !important;
+}
+
+.fi-topbar-start > a,
+.fi-topbar-start > .fi-logo {
+    order: 0 !important;
+}
+
+.fi-topbar-collapse-sidebar-btn-ctn {
+    order: 1 !important;
+}
+
+@media (min-width: 1024px) {
+    .fi-topbar {
+        position: relative !important;
+    }
+
+    .fi-main-ctn-sidebar-open .fi-topbar-collapse-sidebar-btn-ctn {
+        position: absolute !important;
+        left: 0.75rem !important;
+        top: 50% !important;
+        transform: translateY(-50%) !important;
+        z-index: 20 !important;
+        margin: 0 !important;
+    }
+
+    .fi-topbar-collapse-sidebar-btn-ctn button {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        width: 2rem !important;
+        height: 2rem !important;
+        transition: transform 0.2s ease, color 0.2s ease !important;
+    }
+
+    .fi-topbar-collapse-sidebar-btn-ctn button:hover {
+        transform: scale(1.12) !important;
+    }
+}
+
+.fi-body-has-top-navigation .fi-topbar-collapse-sidebar-btn-ctn {
+    display: none !important;
+}
+
+/* ═══════════════════════════════════════════════
+   7. ONE-CLICK THEME PRESETS GALLERY
+   ═══════════════════════════════════════════════ */
+
+.awrel-presets-section {
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--color-gray-200);
+}
+
+.dark .awrel-presets-section {
+    border-color: var(--color-gray-800);
+}
+
+.awrel-presets-header {
+    margin-bottom: 1rem;
+}
+
+.awrel-presets-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--color-gray-900);
+    margin: 0;
+}
+
+.dark .awrel-presets-title {
+    color: #f9fafb;
+}
+
+.awrel-presets-subtitle {
+    font-size: 0.8125rem;
+    color: var(--color-gray-500);
+    margin: 0.2rem 0 0;
+}
+
+.dark .awrel-presets-subtitle {
+    color: var(--color-gray-400);
+}
+
+.awrel-presets-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 0.75rem;
+}
+
+.awrel-preset-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.8rem 0.9rem;
+    border-radius: calc(var(--awrel-border-radius, 1rem) * 0.75);
+    border: 1px solid var(--color-gray-200);
+    background: rgba(255, 255, 255, 0.7);
+    text-align: left;
+    cursor: pointer;
+    transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.dark .awrel-preset-card {
+    border-color: var(--color-gray-700);
+    background: rgba(17, 24, 39, 0.65);
+}
+
+.awrel-preset-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-primary-500, #f59e0b);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+}
+
+.awrel-preset-card.is-active {
+    border-color: var(--color-primary-500, #f59e0b);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary-500, #f59e0b) 25%, transparent);
+}
+
+.awrel-preset-swatch {
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    margin-top: 0.1rem;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5), 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.awrel-preset-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.awrel-preset-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-gray-900);
+}
+
+.dark .awrel-preset-name {
+    color: #f9fafb;
+}
+
+.awrel-preset-desc {
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: var(--color-gray-500);
+}
+
+.dark .awrel-preset-desc {
+    color: var(--color-gray-400);
+}
+
+/* ═══════════════════════════════════════════════
+   8. ZEN FOCUS MODE & KEYBOARD SHORTCUTS DIALOG
+   ═══════════════════════════════════════════════ */
+
+html.awrel-zen-mode .fi-sidebar,
+html.awrel-zen-mode .fi-topbar-ctn {
+    display: none !important;
+}
+
+html.awrel-zen-mode .fi-main-ctn {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+.awrel-zen-pill {
+    display: none;
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2147483645;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(17, 24, 39, 0.85);
+    color: #f9fafb;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+html.awrel-zen-mode .awrel-zen-pill {
+    display: inline-flex;
+}
+
+.awrel-zen-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-primary-500, #f59e0b);
+}
+
+.awrel-zen-pill kbd,
+.awrel-shortcuts-dialog kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.4rem;
+    font-size: 0.72rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-radius: 0.35rem;
+    border: 1px solid rgba(156, 163, 175, 0.4);
+    background: rgba(156, 163, 175, 0.15);
+}
+
+.awrel-shortcuts-dialog {
+    padding: 0;
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--awrel-border-radius, 1rem);
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--color-gray-900);
+    width: min(92vw, 420px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.dark .awrel-shortcuts-dialog {
+    border-color: var(--color-gray-700);
+    background: rgba(17, 24, 39, 0.94);
+    color: #f9fafb;
+}
+
+.awrel-shortcuts-dialog::backdrop {
+    background: rgba(3, 7, 18, 0.55);
+    backdrop-filter: blur(4px);
+}
+
+.awrel-shortcuts-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.dark .awrel-shortcuts-header {
+    border-bottom-color: var(--color-gray-800);
+}
+
+.awrel-shortcuts-header h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.awrel-shortcuts-close {
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 1.35rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+.awrel-shortcuts-close:hover {
+    opacity: 1;
+}
+
+.awrel-shortcuts-list {
+    padding: 0.75rem 1.25rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.awrel-shortcut-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.84rem;
+}
+
+.awrel-shortcut-keys {
+    display: inline-flex;
+    gap: 0.25rem;
+}
+
+/* ═══════════════════════════════════════════════
+   9. SKELETON LOADERS (TABLE, STATS, IMAGE)
    ═══════════════════════════════════════════════ */
 
 .fi-ta-ctn.fi-loading {
@@ -390,7 +802,6 @@ html:not(.dark) .fi-sidebar {
     overflow: hidden;
 }
 
-/* ── Skeleton layout ── */
 .awrel-table-skeleton {
     display: flex;
     flex-direction: column;
@@ -435,200 +846,6 @@ html:not(.dark) .fi-sidebar {
     background-color: rgb(55 65 81);
 }
 
-/* ═══════════════════════════════════════════════
-   8. LOADING BAR
-   ═══════════════════════════════════════════════ */
-
-#awrel-loading-bar {
-    box-shadow:
-        0 0 10px var(--color-primary-400),
-        0 0 40px var(--color-primary-300);
-}
-
-/* ═══════════════════════════════════════════════
-   9. MISC — PREMIUM TOUCHES
-   ═══════════════════════════════════════════════ */
-
-/* Global transition for theme toggle */
-html {
-    transition: color-scheme 0.3s ease;
-}
-
-/* Glassmorphism topbar — both modes */
-.fi-topbar-ctn {
-    background: transparent !important;
-    background-color: transparent !important;
-    border-bottom: none !important;
-    box-shadow: none !important;
-    overflow: visible !important; /* Override overflow-x:clip which blocks backdrop-filter */
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-}
-
-.fi-topbar {
-    backdrop-filter: blur(20px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-    --tw-ring-color: transparent !important;
-}
-
-/* Light mode: fi-topbar as the semi-transparent colored layer */
-html:not(.dark) .fi-topbar {
-    background: color-mix(in srgb, var(--primary-500) 70%, transparent) !important;
-    background-color: color-mix(in srgb, var(--primary-500) 70%, transparent) !important;
-    border-bottom: 1px solid color-mix(in srgb, var(--primary-600) 30%, transparent) !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08) !important;
-    backdrop-filter: blur(18px);
-}
-
-/* Dark mode: fi-topbar as the semi-transparent dark layer */
-.dark .fi-topbar {
-    background: color-mix(in srgb, var(--primary-950) 65%, transparent) !important;
-    background-color: color-mix(in srgb, var(--primary-950) 65%, transparent) !important;
-    border-bottom: 1px solid color-mix(in srgb, var(--primary-800) 20%, transparent) !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3) !important;
-    backdrop-filter: blur(18px);
-}
-
-/* Light mode primary-colored topbar elements */
-html:not(.dark) .fi-topbar .fi-breadcrumbs ol li,
-html:not(.dark) .fi-topbar .fi-breadcrumbs ol li a,
-html:not(.dark) .fi-topbar .fi-breadcrumbs ol li .fi-icon {
-    color: rgba(255, 255, 255, 0.95) !important;
-}
-html:not(.dark) .fi-topbar .fi-breadcrumbs ol li a:hover {
-    color: white !important;
-    text-decoration: underline !important;
-}
-
-html:not(.dark) .fi-topbar .fi-topbar-item-label,
-html:not(.dark) .fi-topbar .fi-topbar-item-icon,
-html:not(.dark) .fi-topbar .fi-topbar-group-toggle-icon {
-    color: rgba(255, 255, 255, 0.9) !important;
-}
-
-html:not(.dark) .fi-topbar .fi-topbar-item.fi-active .fi-topbar-item-btn {
-    background-color: rgba(255, 255, 255, 0.15) !important;
-}
-html:not(.dark) .fi-topbar .fi-topbar-item.fi-active .fi-topbar-item-label,
-html:not(.dark) .fi-topbar .fi-topbar-item.fi-active .fi-topbar-item-icon {
-    color: white !important;
-    font-weight: 600 !important;
-}
-
-html:not(.dark) .fi-topbar .fi-topbar-item-btn:hover {
-    background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-html:not(.dark) .fi-topbar .fi-icon-btn,
-html:not(.dark) .fi-topbar .fi-topbar-open-sidebar-btn,
-html:not(.dark) .fi-topbar .fi-topbar-close-sidebar-btn,
-html:not(.dark) .fi-topbar .fi-topbar-open-collapse-sidebar-btn,
-html:not(.dark) .fi-topbar .fi-topbar-close-collapse-sidebar-btn,
-html:not(.dark) .fi-topbar .fi-topbar-database-notifications-btn,
-html:not(.dark) .fi-theme-toggle {
-    color: rgba(255, 255, 255, 0.9) !important;
-}
-
-html:not(.dark) .fi-topbar .fi-icon-btn:hover,
-html:not(.dark) .fi-theme-toggle:hover {
-    color: white !important;
-    background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-html:not(.dark) .fi-topbar .fi-logo {
-    color: white !important;
-}
-
-html:not(.dark) .fi-topbar .fi-user-menu button span {
-    color: white !important;
-}
-
-/* Position sidebar toggle button after logo */
-.fi-topbar-start {
-    display: flex !important;
-    align-items: center !important;
-    gap: 0.75rem !important;
-}
-.fi-topbar-start > a,
-.fi-topbar-start > .fi-logo {
-    order: 0 !important;
-}
-.fi-topbar-collapse-sidebar-btn-ctn {
-    order: 1 !important;
-}
-
-/* Premium Floating Sidebar Collapse Button (Desktop) */
-@media (min-width: 1024px) {
-    .fi-topbar {
-        position: relative !important;
-    }
-    /* Absolute position the collapse button only when sidebar is open */
-    .fi-main-ctn-sidebar-open .fi-topbar-collapse-sidebar-btn-ctn {
-        position: absolute !important;
-        left: 0.75rem !important; /* Shifted to the right of the sidebar border line */
-        top: 50% !important;
-        transform: translateY(-50%) !important; /* Only center vertically */
-        z-index: 20 !important;
-        margin: 0 !important;
-    }
-    
-    /* Style collapse/expand buttons as raw icons (no background, border, or shadow) */
-    .fi-topbar-collapse-sidebar-btn-ctn button {
-        background: transparent !important;
-        background-color: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        width: 2rem !important;
-        height: 2rem !important;
-        align-items: center !important;
-        justify-content: center !important;
-        color: rgba(255, 255, 255, 0.95) !important;
-        transition: all 0.2s ease !important;
-    }
-
-    .fi-topbar-collapse-sidebar-btn-ctn button:hover {
-        color: white !important;
-        transform: scale(1.15) !important;
-    }
-
-    .dark .fi-topbar-collapse-sidebar-btn-ctn button {
-        color: var(--color-gray-400) !important;
-    }
-
-    .dark .fi-topbar-collapse-sidebar-btn-ctn button:hover {
-        color: white !important;
-    }
-}
-
-/* Hide sidebar collapse button in top navigation mode */
-.fi-body-has-top-navigation .fi-topbar-collapse-sidebar-btn-ctn {
-    display: none !important;
-}
-
-/* Smooth scroll for container */
-.fi-main-ctn {
-    scroll-behavior: smooth;
-}
-
-/* Smooth hover scale on stat cards */
-.fi-wi-stats-overview-stat {
-    @apply transition-transform duration-200 ease-out;
-}
-
-.fi-wi-stats-overview-stat:hover {
-    @apply -translate-y-0.5;
-}
-
-/* Premium focus ring */
-:focus-visible {
-    @apply ring-2 ring-primary-500 ring-offset-2 ring-offset-white dark:ring-offset-gray-950;
-}
-
-/* ═══════════════════════════════════════════════
-   10. STATS OVERVIEW SKELETON LOADER
-   ═══════════════════════════════════════════════ */
-
 .awrel-stats-skeleton {
     display: grid;
     gap: 16px;
@@ -641,10 +858,9 @@ html:not(.dark) .fi-topbar .fi-user-menu button span {
     align-items: flex-start;
     gap: 10px;
     padding: 1.25rem;
-    background: white;
+    background: #ffffff;
     border: 1px solid var(--color-gray-200);
     border-radius: var(--awrel-border-radius, 1.25rem);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .dark .awrel-skeleton-card {
@@ -660,20 +876,12 @@ html:not(.dark) .fi-topbar .fi-user-menu button span {
     animation: awrel-pulse 1.5s ease-in-out infinite;
 }
 
-.dark .awrel-skeleton-card-icon {
-    background-color: rgb(55 65 81);
-}
-
 .awrel-skeleton-card-value {
     width: 55%;
     height: 1.5rem;
     border-radius: 0.375rem;
     background-color: rgb(229 231 235);
     animation: awrel-pulse 1.5s ease-in-out infinite;
-}
-
-.dark .awrel-skeleton-card-value {
-    background-color: rgb(55 65 81);
 }
 
 .awrel-skeleton-card-label {
@@ -684,20 +892,1284 @@ html:not(.dark) .fi-topbar .fi-user-menu button span {
     animation: awrel-pulse 1.5s ease-in-out infinite;
 }
 
+.dark .awrel-skeleton-card-icon,
+.dark .awrel-skeleton-card-value {
+    background-color: rgb(55 65 81);
+}
+
 .dark .awrel-skeleton-card-label {
     background-color: rgb(75 85 99);
 }
 
+img.awrel-img-skeleton {
+    display: inline-block;
+    min-width: 32px;
+    min-height: 32px;
+    background: rgb(229 231 235);
+    animation: awrel-pulse 1.5s ease-in-out infinite;
+    border-radius: 0.25rem;
+    object-fit: cover;
+}
+
+.dark img.awrel-img-skeleton {
+    background: rgb(55 65 81);
+}
+
 /* ═══════════════════════════════════════════════
-   11. ACCESSIBILITY — REDUCED MOTION
+   10. STICKY TABLE ACTIONS & HEADER
    ═══════════════════════════════════════════════ */
 
-/*
- * When the user's OS/browser requests reduced motion, disable ALL decorative
- * animations.  This covers: skeleton shimmer, shake, bell ring, stat-card
- * hover lift, sidebar transition, chevron rotation, smooth scroll, and any
- * future CSS animations added to the theme.
- */
+html[data-awrel-sticky-actions] .fi-ta-ctn,
+.awrel-sticky-actions .fi-ta-ctn {
+    content-visibility: visible !important;
+    contain: none !important;
+}
+
+html[data-awrel-sticky-actions] .fi-ta-content-ctn,
+.awrel-sticky-actions .fi-ta-content-ctn {
+    overflow-x: auto !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(209 213 219) transparent;
+}
+
+.dark[data-awrel-sticky-actions] .fi-ta-content-ctn,
+.dark .awrel-sticky-actions .fi-ta-content-ctn {
+    scrollbar-color: rgb(75 85 99) transparent;
+}
+
+html[data-awrel-sticky-actions] .fi-ta-table,
+html[data-awrel-sticky-actions] .fi-ta-table table,
+.awrel-sticky-actions .fi-ta-table,
+.awrel-sticky-actions .fi-ta-table table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    overflow: visible !important;
+}
+
+html[data-awrel-sticky-actions] .fi-ta-content-ctn::-webkit-scrollbar,
+.awrel-sticky-actions .fi-ta-content-ctn::-webkit-scrollbar {
+    height: 6px;
+}
+
+html[data-awrel-sticky-actions] .fi-ta-content-ctn::-webkit-scrollbar-thumb,
+.awrel-sticky-actions .fi-ta-content-ctn::-webkit-scrollbar-thumb {
+    background-color: rgb(209 213 219);
+    border-radius: 3px;
+}
+
+.dark[data-awrel-sticky-actions] .fi-ta-content-ctn::-webkit-scrollbar-thumb,
+.dark .awrel-sticky-actions .fi-ta-content-ctn::-webkit-scrollbar-thumb {
+    background-color: rgb(75 85 99);
+}
+
+html[data-awrel-sticky-actions] td.fi-ta-cell:has(.fi-ta-actions),
+.awrel-sticky-actions td.fi-ta-cell:has(.fi-ta-actions) {
+    position: sticky !important;
+    right: 0 !important;
+    z-index: 10 !important;
+    white-space: nowrap;
+    background: #ffffff !important;
+    box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.08);
+}
+
+.dark[data-awrel-sticky-actions] td.fi-ta-cell:has(.fi-ta-actions),
+.dark .awrel-sticky-actions td.fi-ta-cell:has(.fi-ta-actions) {
+    background: color-mix(in srgb, var(--primary-900, #111827), #111827 80%) !important;
+    box-shadow: -8px 0 14px -4px rgba(0, 0, 0, 0.4) !important;
+}
+
+html[data-awrel-sticky-actions] tr:hover td.fi-ta-cell:has(.fi-ta-actions),
+.awrel-sticky-actions tr:hover td.fi-ta-cell:has(.fi-ta-actions) {
+    background: var(--color-gray-50) !important;
+}
+
+.dark[data-awrel-sticky-actions] tr:hover td.fi-ta-cell:has(.fi-ta-actions),
+.dark .awrel-sticky-actions tr:hover td.fi-ta-cell:has(.fi-ta-actions) {
+    background: color-mix(in srgb, var(--color-gray-900), white 5%) !important;
+}
+
+html[data-awrel-sticky-actions] .fi-ta-content-ctn thead,
+html[data-awrel-sticky-actions] .fi-ta-content-ctn thead th,
+.awrel-sticky-actions .fi-ta-content-ctn thead,
+.awrel-sticky-actions .fi-ta-content-ctn thead th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 9;
+    background: var(--color-gray-50) !important;
+}
+
+.dark[data-awrel-sticky-actions] .fi-ta-content-ctn thead th,
+.dark .awrel-sticky-actions .fi-ta-content-ctn thead th {
+    background: var(--color-gray-900) !important;
+}
+
+html[data-awrel-sticky-actions] .fi-ta-actions-header-cell,
+.awrel-sticky-actions .fi-ta-actions-header-cell {
+    position: sticky !important;
+    right: 0 !important;
+    z-index: 11;
+    background: var(--color-gray-50) !important;
+    box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.06) !important;
+}
+
+.dark[data-awrel-sticky-actions] .fi-ta-actions-header-cell,
+.dark .awrel-sticky-actions .fi-ta-actions-header-cell {
+    background: color-mix(in srgb, var(--color-gray-900), white 5%) !important;
+    box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.28) !important;
+}
+
+html[data-awrel-sticky-actions] td.fi-ta-cell:has(.fi-ta-actions)::before,
+html[data-awrel-sticky-actions] .fi-ta-actions-header-cell::before,
+.awrel-sticky-actions td.fi-ta-cell:has(.fi-ta-actions)::before,
+.awrel-sticky-actions .fi-ta-actions-header-cell::before {
+    display: none !important;
+}
+
+.fi-ta-actions {
+    background: transparent !important;
+}
+
+/* ═══════════════════════════════════════════════
+   11. OFFLINE BANNER, SCROLL-TO-TOP & TOAST BAR
+   ═══════════════════════════════════════════════ */
+
+.awrel-offline-banner {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 2147483646;
+    padding: 0.55rem 1rem;
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: #fef3c7;
+    color: #92400e;
+    border-top: 2px solid #f59e0b;
+    transform: translateY(100%);
+    transition: transform 0.3s ease, background-color 0.25s ease;
+}
+
+.awrel-offline-banner.is-visible {
+    transform: translateY(0);
+}
+
+.awrel-offline-banner.is-online {
+    background: #d1fae5;
+    color: #065f46;
+    border-top-color: #10b981;
+}
+
+.dark .awrel-offline-banner {
+    background: #451a03;
+    color: #fbbf24;
+    border-top-color: #d97706;
+}
+
+.dark .awrel-offline-banner.is-online {
+    background: #064e3b;
+    color: #6ee7b7;
+    border-top-color: #10b981;
+}
+
+.awrel-scroll-top {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 2147483645;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--color-primary-600, #d97706);
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(0.75rem);
+    transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dark .awrel-scroll-top {
+    background: rgba(17, 24, 39, 0.9);
+    color: var(--color-primary-400, #fbbf24);
+}
+
+.awrel-scroll-top.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.awrel-scroll-top:hover {
+    transform: translateY(-2px);
+}
+
+.awrel-scroll-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.awrel-scroll-ring-track {
+    fill: none;
+    stroke: color-mix(in srgb, var(--color-primary-500, #f59e0b) 20%, transparent);
+    stroke-width: 2.5;
+}
+
+.awrel-scroll-ring-fill {
+    fill: none;
+    stroke: var(--color-primary-500, #f59e0b);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 80ms linear;
+}
+
+.awrel-toast-bar {
+    height: 3px;
+    border-radius: 0 0 0.5rem 0.5rem;
+    background: var(--color-primary-500, #f59e0b);
+    animation: awrel-toast-cd 5s linear forwards;
+    margin-top: 0.25rem;
+}
+
+.dark .awrel-toast-bar {
+    background: var(--color-primary-400, #fbbf24);
+}
+
+@keyframes awrel-toast-cd {
+    from { width: 100%; }
+    to { width: 0%; }
+}
+
+/* ═══════════════════════════════════════════════
+   11B. ANNOUNCEMENT BANNER, ENV BADGE, FOOTER & COPY PILL
+   ═══════════════════════════════════════════════ */
+
+.awrel-announcement {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.45rem 2.25rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.35;
+    position: relative;
+    color: #ffffff;
+    background: var(--color-primary-600, #d97706);
+}
+
+.awrel-announcement-info {
+    background: #2563eb;
+}
+
+.awrel-announcement-success {
+    background: #059669;
+}
+
+.awrel-announcement-warning {
+    background: #d97706;
+}
+
+.awrel-announcement-danger {
+    background: #dc2626;
+}
+
+.awrel-announcement.is-dismissed {
+    display: none !important;
+}
+
+.awrel-announcement-close {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.8;
+    padding: 0.15rem 0.35rem;
+}
+
+.awrel-announcement-close:hover {
+    opacity: 1;
+}
+
+.awrel-env-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    user-select: none;
+    border: 1px solid transparent;
+}
+
+.awrel-env-dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 9999px;
+    background: currentColor;
+}
+
+.awrel-env-local {
+    background: rgba(245, 158, 11, 0.16);
+    color: #b45309;
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+.dark .awrel-env-local {
+    color: #fbbf24;
+}
+
+.awrel-env-staging {
+    background: rgba(168, 85, 247, 0.16);
+    color: #7e22ce;
+    border-color: rgba(168, 85, 247, 0.35);
+}
+
+.dark .awrel-env-staging {
+    color: #c084fc;
+}
+
+.awrel-env-testing,
+.awrel-env-other {
+    background: rgba(59, 130, 246, 0.16);
+    color: #1d4ed8;
+    border-color: rgba(59, 130, 246, 0.35);
+}
+
+.dark .awrel-env-testing,
+.dark .awrel-env-other {
+    color: #60a5fa;
+}
+
+html:not(.dark)[data-awrel-topbar-style="glass"] .awrel-env-badge,
+html:not(.dark)[data-awrel-topbar-style="solid"] .awrel-env-badge {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+.awrel-footer {
+    text-align: center;
+    padding: 1.25rem 1.5rem 1.75rem;
+    font-size: 0.78rem;
+    color: var(--color-gray-500);
+}
+
+.dark .awrel-footer {
+    color: var(--color-gray-400);
+}
+
+.awrel-copy-pill {
+    position: fixed;
+    z-index: 2147483647;
+    pointer-events: none;
+    padding: 0.25rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #ffffff;
+    background: #111827;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+    transform: translate(-50%, -120%);
+    opacity: 0;
+    transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.awrel-copy-pill.is-visible {
+    opacity: 1;
+    transform: translate(-50%, -145%);
+}
+
+/* Topbar Quick Controls (Theme Toggle + Zen Mode button) */
+.awrel-topbar-quick-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-right: 0.25rem;
+}
+
+.awrel-topbar-quick-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    border: none;
+    background: transparent;
+    color: var(--color-gray-600);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.dark .awrel-topbar-quick-btn {
+    color: var(--color-gray-300);
+}
+
+.awrel-topbar-quick-btn:hover {
+    background: rgba(15, 23, 42, 0.08);
+    color: var(--color-gray-900);
+}
+
+.dark .awrel-topbar-quick-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+}
+
+html:not(.dark)[data-awrel-topbar-style="glass"] .awrel-topbar-quick-btn,
+html:not(.dark)[data-awrel-topbar-style="solid"] .awrel-topbar-quick-btn {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+html:not(.dark)[data-awrel-topbar-style="glass"] .awrel-topbar-quick-btn:hover,
+html:not(.dark)[data-awrel-topbar-style="solid"] .awrel-topbar-quick-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+.awrel-icon-sun {
+    display: none;
+}
+
+.awrel-icon-moon {
+    display: block;
+}
+
+.dark .awrel-icon-sun {
+    display: block;
+}
+
+.dark .awrel-icon-moon {
+    display: none;
+}
+
+/* Sidebar Active Item Styles (left-bar / soft-glow / pill) */
+html[data-awrel-sidebar-active="left-bar"] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    position: relative;
+    background: color-mix(in srgb, var(--color-primary-500, #f59e0b) 10%, transparent) !important;
+}
+
+html[data-awrel-sidebar-active="left-bar"] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 20%;
+    bottom: 20%;
+    width: 3px;
+    border-radius: 9999px;
+    background: var(--color-primary-500, #f59e0b);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--color-primary-500, #f59e0b) 60%, transparent);
+}
+
+html[data-awrel-sidebar-active="soft-glow"] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--color-primary-500, #f59e0b) 18%, transparent),
+        color-mix(in srgb, var(--color-primary-500, #f59e0b) 4%, transparent)
+    ) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500, #f59e0b) 22%, transparent);
+}
+
+/* ═══════════════════════════════════════════════
+   11C. AMBIENT MESH AURA, FLOATING STUDIO DRAWER,
+        COMMAND PALETTE & SLEEK SCROLLBARS
+   ═══════════════════════════════════════════════ */
+
+/* Ambient Mesh Gradient Aura (subtle GPU-friendly top radial glow) */
+html[data-awrel-ambient-gradient] .fi-body {
+    background-image:
+        radial-gradient(ellipse 75% 42% at 50% -8%, color-mix(in srgb, var(--color-primary-500, #f59e0b) 10%, transparent), transparent 70%),
+        radial-gradient(ellipse 45% 30% at 88% 5%, color-mix(in srgb, var(--color-primary-400, #fbbf24) 6%, transparent), transparent 65%) !important;
+    background-attachment: fixed;
+}
+
+.dark[data-awrel-ambient-gradient] .fi-body {
+    background-image:
+        radial-gradient(ellipse 75% 42% at 50% -10%, color-mix(in srgb, var(--color-primary-500, #6366f1) 14%, transparent), transparent 70%),
+        radial-gradient(ellipse 45% 30% at 88% 6%, color-mix(in srgb, var(--color-primary-400, #818cf8) 8%, transparent), transparent 65%) !important;
+}
+
+/* Sleek Custom Scrollbars */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(156, 163, 175, 0.35) transparent;
+}
+
+.dark * {
+    scrollbar-color: rgba(107, 114, 128, 0.4) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: rgba(156, 163, 175, 0.35);
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-primary-500, #f59e0b);
+}
+
+/* Topbar Command Palette Pill Button */
+.awrel-topbar-cmd-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.55rem;
+    border: 1px solid rgba(156, 163, 175, 0.28);
+    background: rgba(15, 23, 42, 0.04);
+    color: var(--color-gray-600);
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.dark .awrel-topbar-cmd-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--color-gray-300);
+}
+
+.awrel-topbar-cmd-btn:hover {
+    border-color: var(--color-primary-500, #f59e0b);
+    color: var(--color-gray-900);
+}
+
+.dark .awrel-topbar-cmd-btn:hover {
+    color: #ffffff;
+}
+
+.awrel-topbar-cmd-btn kbd {
+    font-size: 0.68rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 0.08rem 0.32rem;
+    border-radius: 0.3rem;
+    background: rgba(156, 163, 175, 0.18);
+}
+
+html:not(.dark)[data-awrel-topbar-style="glass"] .awrel-topbar-cmd-btn,
+html:not(.dark)[data-awrel-topbar-style="solid"] .awrel-topbar-cmd-btn {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+}
+
+@media (max-width: 640px) {
+    .awrel-topbar-cmd-btn .awrel-cmd-label,
+    .awrel-topbar-cmd-btn kbd {
+        display: none;
+    }
+}
+
+/* Floating Live Theme Customizer FAB & Slide-Over Drawer */
+.awrel-customizer-fab {
+    position: fixed;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2147483640;
+    width: 2.5rem;
+    height: 2.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-right: none;
+    border-radius: 0.75rem 0 0 0.75rem;
+    background: var(--color-primary-600, #4f46e5);
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: -4px 6px 20px rgba(0, 0, 0, 0.18);
+    transition: width 160ms ease, background-color 160ms ease;
+}
+
+.awrel-customizer-fab:hover {
+    width: 2.95rem;
+    background: var(--color-primary-500, #6366f1);
+}
+
+html.awrel-zen-mode .awrel-customizer-fab {
+    display: none;
+}
+
+.awrel-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483641;
+    background: rgba(3, 7, 18, 0.45);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease;
+}
+
+.awrel-drawer-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.awrel-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2147483642;
+    width: min(92vw, 340px);
+    display: flex;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.96);
+    color: #111827;
+    border-left: 1px solid var(--color-gray-200);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+    backdrop-filter: blur(18px);
+    transform: translateX(100%);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .awrel-drawer {
+    background: rgba(15, 23, 42, 0.96);
+    color: #f9fafb;
+    border-left-color: var(--color-gray-800);
+}
+
+.awrel-drawer.is-open {
+    transform: translateX(0);
+}
+
+.awrel-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.dark .awrel-drawer-header {
+    border-bottom-color: var(--color-gray-800);
+}
+
+.awrel-drawer-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.awrel-drawer-status {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.12rem 0.45rem;
+    border-radius: 9999px;
+    opacity: 0;
+    transition: opacity 160ms ease;
+}
+
+.awrel-drawer-status.is-visible {
+    opacity: 1;
+}
+
+.awrel-drawer-status.is-saving {
+    background: rgba(156, 163, 175, 0.2);
+    color: var(--color-gray-500);
+}
+
+.awrel-drawer-status.is-saved {
+    background: rgba(16, 185, 129, 0.16);
+    color: #059669;
+}
+
+.dark .awrel-drawer-status.is-saved {
+    color: #34d399;
+}
+
+.awrel-drawer-status.is-error {
+    background: rgba(239, 68, 68, 0.16);
+    color: #dc2626;
+}
+
+.awrel-drawer-header h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.awrel-drawer-header p {
+    margin: 0.15rem 0 0;
+    font-size: 0.74rem;
+    color: var(--color-gray-500);
+}
+
+.awrel-drawer-close {
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+.awrel-drawer-close:hover {
+    opacity: 1;
+}
+
+.awrel-drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.awrel-drawer-group > label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-gray-500);
+    margin-bottom: 0.45rem;
+}
+
+.awrel-seg-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0.35rem;
+}
+
+.awrel-seg-row button {
+    padding: 0.4rem 0.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-gray-200);
+    background: transparent;
+    color: inherit;
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.dark .awrel-seg-row button {
+    border-color: var(--color-gray-700);
+}
+
+.awrel-seg-row button:hover {
+    border-color: var(--color-primary-500, #6366f1);
+    background: color-mix(in srgb, var(--color-primary-500, #6366f1) 10%, transparent);
+}
+
+.awrel-seg-row button.is-active {
+    border-color: var(--color-primary-500, #6366f1);
+    background: var(--color-primary-600, #4f46e5);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary-500, #6366f1) 35%, transparent);
+}
+
+.dark .awrel-seg-row button.is-active {
+    border-color: rgba(255, 255, 255, 0.25);
+    background: var(--color-primary-600, #4f46e5);
+    color: #ffffff;
+}
+
+.awrel-drawer-presets {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.4rem;
+}
+
+.awrel-mini-preset {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-gray-200);
+    background: transparent;
+    color: inherit;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 140ms ease;
+}
+
+.dark .awrel-mini-preset {
+    border-color: var(--color-gray-700);
+}
+
+.awrel-mini-preset:hover {
+    border-color: var(--color-primary-500, #6366f1);
+}
+
+.awrel-mini-preset.is-active {
+    border-color: var(--color-primary-500, #6366f1);
+    background: color-mix(in srgb, var(--color-primary-500, #6366f1) 18%, transparent);
+    box-shadow: 0 0 0 1px var(--color-primary-500, #6366f1);
+    font-weight: 600;
+}
+
+.awrel-mini-swatch {
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.awrel-mini-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.awrel-mini-check {
+    display: none;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-primary-500, #6366f1);
+}
+
+.awrel-mini-preset.is-active .awrel-mini-check {
+    display: inline-block;
+}
+
+.awrel-swatch-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.awrel-swatch-dot {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    cursor: pointer;
+    transition: transform 140ms ease;
+}
+
+.awrel-swatch-dot:hover {
+    transform: scale(1.14);
+}
+
+.awrel-swatch-dot.is-active {
+    position: relative;
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--color-primary-500, #6366f1);
+    transform: scale(1.1);
+}
+
+.awrel-swatch-dot.is-active::after {
+    content: "✓";
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.dark .awrel-swatch-dot.is-active {
+    box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px var(--color-primary-400, #818cf8);
+}
+
+.awrel-custom-color-wrap {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 2px dashed rgba(156, 163, 175, 0.7);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.awrel-custom-color-input {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.awrel-drawer-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.85rem 1.15rem;
+    border-top: 1px solid var(--color-gray-200);
+}
+
+.dark .awrel-drawer-footer {
+    border-top-color: var(--color-gray-800);
+}
+
+.awrel-drawer-footer button {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--color-gray-300);
+    background: transparent;
+    color: inherit;
+}
+
+.dark .awrel-drawer-footer button {
+    border-color: var(--color-gray-700);
+}
+
+.awrel-drawer-footer .awrel-drawer-zen {
+    background: var(--color-primary-600, #4f46e5);
+    border-color: transparent;
+    color: #ffffff;
+}
+
+/* Raycast-style Quick Command Palette Dialog */
+.awrel-cmd-dialog {
+    padding: 0;
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--awrel-border-radius, 1rem);
+    background: rgba(255, 255, 255, 0.96);
+    color: #111827;
+    width: min(92vw, 540px);
+    max-height: 75vh;
+    overflow: hidden;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(18px);
+}
+
+.dark .awrel-cmd-dialog {
+    border-color: var(--color-gray-700);
+    background: rgba(15, 23, 42, 0.96);
+    color: #f9fafb;
+}
+
+.awrel-cmd-dialog::backdrop {
+    background: rgba(3, 7, 18, 0.55);
+    backdrop-filter: blur(4px);
+}
+
+.awrel-cmd-search {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.dark .awrel-cmd-search {
+    border-bottom-color: var(--color-gray-800);
+}
+
+.awrel-cmd-input {
+    flex: 1;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: inherit;
+    font-size: 0.92rem;
+}
+
+.awrel-cmd-search kbd,
+.awrel-cmd-footer kbd {
+    font-size: 0.68rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 0.12rem 0.38rem;
+    border-radius: 0.3rem;
+    border: 1px solid rgba(156, 163, 175, 0.35);
+    background: rgba(156, 163, 175, 0.12);
+}
+
+.awrel-cmd-list {
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 0.5rem;
+}
+
+.awrel-cmd-group {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-gray-500);
+    padding: 0.45rem 0.6rem 0.25rem;
+}
+
+.awrel-cmd-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 0.55rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 0.84rem;
+    cursor: pointer;
+    text-align: left;
+}
+
+.awrel-cmd-item.is-active,
+.awrel-cmd-item:hover {
+    background: color-mix(in srgb, var(--color-primary-500, #6366f1) 14%, transparent);
+}
+
+.awrel-cmd-item-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.awrel-cmd-swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 9999px;
+}
+
+.awrel-cmd-hint {
+    font-size: 0.72rem;
+    color: var(--color-gray-500);
+    text-transform: capitalize;
+}
+
+.awrel-cmd-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    font-size: 0.84rem;
+    color: var(--color-gray-500);
+}
+
+.awrel-cmd-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 0.55rem 1rem;
+    font-size: 0.72rem;
+    color: var(--color-gray-500);
+    border-top: 1px solid var(--color-gray-200);
+}
+
+.dark .awrel-cmd-footer {
+    border-top-color: var(--color-gray-800);
+}
+
+/* Pinned Favorite Star Active State in Topbar */
+.awrel-topbar-quick-btn.is-pinned {
+    color: #f59e0b !important;
+}
+
+/* Saved Table Views Bar (Filter Sets) */
+.awrel-views-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: min(var(--awrel-border-radius, 0.75rem), 0.75rem);
+    border: 1px solid var(--color-gray-200);
+    background: rgba(255, 255, 255, 0.75);
+}
+
+.dark .awrel-views-bar {
+    border-color: var(--color-gray-800);
+    background: rgba(17, 24, 39, 0.65);
+}
+
+.awrel-views-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-gray-500);
+    padding: 0 0.25rem;
+}
+
+.awrel-views-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    flex: 1;
+}
+
+.awrel-view-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 9999px;
+    border: 1px solid var(--color-gray-200);
+    background: transparent;
+    color: var(--color-gray-700);
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.dark .awrel-view-pill {
+    border-color: var(--color-gray-700);
+    color: var(--color-gray-300);
+}
+
+.awrel-view-pill:hover {
+    border-color: var(--color-primary-500, #6366f1);
+}
+
+.awrel-view-pill.is-active {
+    background: var(--color-primary-600, #4f46e5);
+    border-color: var(--color-primary-600, #4f46e5);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.awrel-view-pill-name,
+.awrel-view-pill-del {
+    background: transparent;
+    border: none;
+    color: inherit;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+}
+
+.awrel-view-pill-del {
+    margin-left: 0.15rem;
+    opacity: 0.65;
+    font-size: 0.9rem;
+    line-height: 1;
+}
+
+.awrel-view-pill-del:hover {
+    opacity: 1;
+}
+
+.awrel-view-save-btn {
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    border: 1px dashed var(--color-gray-300);
+    background: transparent;
+    color: var(--color-gray-600);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease;
+}
+
+.dark .awrel-view-save-btn {
+    border-color: var(--color-gray-600);
+    color: var(--color-gray-300);
+}
+
+.awrel-view-save-btn:hover {
+    border-color: var(--color-primary-500, #6366f1);
+    color: var(--color-primary-600, #4f46e5);
+}
+
+.awrel-view-save-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.awrel-view-name-input {
+    width: 140px;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--color-gray-300);
+    background: #ffffff;
+    color: #111827;
+    font-size: 0.76rem;
+}
+
+.dark .awrel-view-name-input {
+    border-color: var(--color-gray-700);
+    background: #0f172a;
+    color: #f9fafb;
+}
+
+.awrel-view-confirm-btn,
+.awrel-view-cancel-btn {
+    padding: 0.22rem 0.55rem;
+    border-radius: 0.4rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+}
+
+.awrel-view-confirm-btn {
+    background: var(--color-primary-600, #4f46e5);
+    color: #ffffff;
+}
+
+.awrel-view-cancel-btn {
+    background: rgba(156, 163, 175, 0.2);
+    color: inherit;
+}
+
+/* Style Livewire's native NProgress bar with Awrel primary color (zero JS overhead) */
+#nprogress .bar {
+    background: var(--color-primary-500, #f59e0b) !important;
+    height: 2.5px !important;
+}
+
+#nprogress .peg {
+    box-shadow: 0 0 8px var(--color-primary-500, #f59e0b), 0 0 4px var(--color-primary-500, #f59e0b) !important;
+}
+
+/* ═══════════════════════════════════════════════
+   12. PERFORMANCE & ACCESSIBILITY
+   ═══════════════════════════════════════════════ */
+
+.fi-ta-ctn,
+.fi-wi-stats-overview {
+    content-visibility: auto;
+    contain-intrinsic-size: 400px;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -715,183 +2187,4 @@ html:not(.dark) .fi-topbar .fi-user-menu button span {
         opacity: 0.5 !important;
         animation: none !important;
     }
-}
-
-/* ═══════════════════════════════════════════════
-   12. STICKY TABLE ACTIONS (opt-in via ->stickyTableActions())
-   ═══════════════════════════════════════════════ */
-.awrel-sticky-actions .fi-ta-content-ctn {
-    overflow-x: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgb(209 213 219) transparent;
-}
-
-.dark .awrel-sticky-actions .fi-ta-content-ctn {
-    scrollbar-color: rgb(75 85 99) transparent;
-}
-
-.awrel-sticky-actions .fi-ta-table {
-    overflow: visible;
-}
-
-/* border-collapse must be on actual <table>, not div wrapper */
-.awrel-sticky-actions .fi-ta-table table {
-    border-collapse: separate !important;
-}
-
-/* Custom scrollbar for WebKit browsers */
-.awrel-sticky-actions .fi-ta-content-ctn::-webkit-scrollbar {
-    height: 6px;
-}
-
-.awrel-sticky-actions .fi-ta-content-ctn::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.awrel-sticky-actions .fi-ta-content-ctn::-webkit-scrollbar-thumb {
-    background-color: rgb(209 213 219);
-    border-radius: 3px;
-}
-
-.dark .awrel-sticky-actions .fi-ta-content-ctn::-webkit-scrollbar-thumb {
-    background-color: rgb(75 85 99);
-}
-
-/* Actions column — sticky on right */
-/* Target <td> CONTAINS .fi-ta-actions (not .fi-ta-actions itself) */
-.awrel-sticky-actions td.fi-ta-cell:has(> .fi-ta-actions) {
-    position: sticky !important;
-    right: 0 !important;
-    z-index: 10;
-    background: white;
-    box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.05);
-}
-
-.dark .awrel-sticky-actions td.fi-ta-cell:has(> .fi-ta-actions) {
-    background: var(--color-gray-900) !important;
-    box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.2) !important;
-}
-
-/* Row hover colors for sticky cells to match other cells */
-.awrel-sticky-actions tr:hover td.fi-ta-cell:has(> .fi-ta-actions) {
-    background: var(--color-gray-50) !important;
-}
-.dark .awrel-sticky-actions tr:hover td.fi-ta-cell:has(> .fi-ta-actions) {
-    background: color-mix(in srgb, var(--color-gray-900), white 5%) !important;
-}
-
-
-
-/* ═══════════════════════════════════════════════
-   13. STICKY TABLE HEADER (always-on for opt-in sticky actions)
-   ═══════════════════════════════════════════════ */
-
-.awrel-sticky-actions .fi-ta-content-ctn thead {
-    position: sticky !important;
-    top: 0 !important;
-    z-index: 9;
-}
-
-/* Ensure the header row stays above body cells */
-.awrel-sticky-actions .fi-ta-content-ctn thead th {
-    position: sticky !important;
-    top: 0 !important;
-    z-index: 9;
-    background: var(--color-gray-50) !important;
-}
-
-.dark .awrel-sticky-actions .fi-ta-content-ctn thead th {
-    background: var(--color-gray-900) !important;
-}
-
-/* ── Header cell sticky (the <th> for Actions column) ── */
-.awrel-sticky-actions .fi-ta-actions-header-cell {
-    position: sticky !important;
-    right: 0 !important;
-    z-index: 11;
-    background: var(--color-gray-50) !important;
-    box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.05) !important;
-}
-
-.dark .awrel-sticky-actions .fi-ta-actions-header-cell {
-    background: color-mix(in srgb, var(--color-gray-900), white 5%) !important;
-    box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.2) !important;
-}
-
-/* Remove ::before pseudo-element from actions container that may show as white block */
-.awrel-sticky-actions td.fi-ta-cell:has(> .fi-ta-actions)::before {
-    display: none !important;
-}
-
-.awrel-sticky-actions .fi-ta-actions-header-cell::before {
-    display: none !important;
-}
-
-/* Ensure the actions container doesn't have extra background */
-.fi-ta-actions {
-    background: transparent !important;
-}
-
-
-/* 14. IMAGE SKELETON */
-img.awrel-img-skeleton {
-    display: inline-block; min-width: 32px; min-height: 32px;
-    background: rgb(229 231 235);
-    animation: awrel-pulse 1.5s ease-in-out infinite;
-    border-radius: 0.25rem;
-    object-fit: cover;
-}
-.dark img.awrel-img-skeleton { background: rgb(55 65 81); }
-
-
-/* 15. OFFLINE BANNER */
-.awrel-offline-banner {
-    position:fixed;bottom:0;left:0;right:0;z-index:2147483646;
-    padding:0.5rem 1rem;text-align:center;font-size:.875rem;font-weight:600;
-    background:#fef3c7;color:#92400e;border-top:2px solid #f59e0b;
-    transform:translateY(100%);transition:transform .3s ease;
-}
-.awrel-offline-banner.is-visible{transform:translateY(0)}
-.dark .awrel-offline-banner{background:#451a03;color:#fbbf24;border-top-color:#d97706}
-
-
-/* 16. SCROLL-TO-TOP */
-.awrel-scroll-top {
-    position:fixed;bottom:1.5rem;right:1.5rem;z-index:2147483645;
-    width:2.5rem;height:2.5rem;border-radius:9999px;
-    background:color-mix(in srgb,var(--color-primary-500),transparent 30%);color:white;
-    border:none;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.15);
-    opacity:0;visibility:hidden;transform:translateY(.75rem);
-    transition:opacity .25s,transform .25s,visibility .25s;
-    display:flex;align-items:center;justify-content:center;
-}
-.awrel-scroll-top.is-visible{opacity:1;visibility:visible;transform:translateY(0)}
-.awrel-scroll-top:hover{background:var(--color-primary-500);transform:translateY(-2px)}
-.dark .awrel-scroll-top{background:color-mix(in srgb,var(--color-primary-600),transparent 20%)}
-.dark .awrel-scroll-top:hover{background:var(--color-primary-600)}
-
-
-/* 17. TOAST COUNTDOWN */
-.awrel-toast-bar{height:3px;border-radius:0 0 .5rem .5rem;background:var(--color-primary-500);animation:awrel-toast-cd 5s linear forwards;margin-top:.25rem}
-.dark .awrel-toast-bar{background:var(--color-primary-600)}
-@keyframes awrel-toast-cd{from{width:100%}to{width:0%}}
-
-
-/* 18. AUTOSAVE INDICATOR */
-.awrel-autosave-label{
-    position:fixed;bottom:.75rem;left:50%;transform:translateX(-50%);z-index:2147483644;
-    padding:.25rem .75rem;font-size:.75rem;font-weight:500;border-radius:.375rem;
-    background:rgba(107,114,128,.9);color:white;opacity:0;transition:opacity .2s;pointer-events:none
-}
-.awrel-autosave-label.is-visible{opacity:1}
-.dark .awrel-autosave-label{background:rgba(156,163,175,.85);color:#111827}
-/* ═══════════════════════════════════════════════
-   19. PERFORMANCE — content-visibility
-   Only render tables and stat widgets when they are near the viewport.
-   ═══════════════════════════════════════════════ */
-
-.fi-ta-ctn,
-.fi-wi-stats-overview {
-    content-visibility: auto;
-    contain-intrinsic-size: 400px;
 }

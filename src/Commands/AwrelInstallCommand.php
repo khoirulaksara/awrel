@@ -4,12 +4,17 @@ namespace Khoirulaksara\Awrel\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Khoirulaksara\Awrel\Helpers\AwrelActivity;
+use Khoirulaksara\Awrel\Helpers\ThemeSettings;
 use Khoirulaksara\Awrel\Models\AwrelSetting;
 
 class AwrelInstallCommand extends Command
 {
-    protected $signature = 'awrel:install {--force : Force re-publish all assets}';
+    protected $signature = 'awrel:install
+                            {--panel=Admin : The Filament panel provider name (e.g. Admin)}
+                            {--force : Force re-publish all assets}';
 
     protected $description = 'Install Awrel Theme (publish assets, run migration, seed defaults, auto-wire plugin)';
 
@@ -17,45 +22,62 @@ class AwrelInstallCommand extends Command
     {
         $this->components->info('Installing Awrel Theme...');
 
-        // ── 1. Publish assets ──
-
-        $this->components->task('Publishing public assets', function () {
+        $this->components->task('Publishing public assets', function (): bool {
             $this->callSilently('vendor:publish', [
                 '--tag' => 'awrel-public',
-                '--force' => true,
+                '--force' => (bool) $this->option('force'),
             ]);
 
             return true;
         });
 
-        // ── 2. Migration ──
-
-        $this->components->task('Running migration', function () {
-            // If the table doesn't exist but a stale migration record does
-            // (from a previous install/uninstall cycle), delete the record
-            // so the migration re-runs.
+        $this->components->task('Running migrations', function (): bool {
             if (! Schema::hasTable('awrel_settings')) {
                 DB::table('migrations')
-                    ->where('migration', 'like', '%awrel%')
+                    ->where('migration', 'like', '%create_awrel_settings_table%')
                     ->delete();
             }
 
-            $this->callSilently('migrate', [
-                '--force' => true,
-            ]);
+            if (! Schema::hasTable('awrel_activity_logs')) {
+                DB::table('migrations')
+                    ->where('migration', 'like', '%create_awrel_activity_logs_table%')
+                    ->delete();
+            }
+
+            if (! Schema::hasTable('awrel_table_views')) {
+                DB::table('migrations')
+                    ->where('migration', 'like', '%create_awrel_table_views_table%')
+                    ->delete();
+            }
+
+            $this->callSilently('migrate', ['--force' => true]);
+            AwrelActivity::resetTableCheck();
 
             return true;
         });
 
-        // ── 3. Seed defaults ──
+        $this->components->task('Ensuring storage symlink', function (): string {
+            if (File::exists(public_path('storage'))) {
+                return 'Skipped (already linked)';
+            }
 
-        $this->components->task('Seeding default settings', function () {
+            try {
+                $this->callSilently('storage:link');
+
+                return 'Linked';
+            } catch (\Throwable) {
+                return 'Skipped';
+            }
+        });
+
+        $this->components->task('Seeding default settings', function (): string {
             if (! Schema::hasTable('awrel_settings')) {
                 return 'Skipped (table not found)';
             }
 
-            if (! AwrelSetting::first()) {
-                AwrelSetting::create(['settings' => config('awrel')]);
+            if (! AwrelSetting::query()->exists()) {
+                AwrelSetting::query()->create(['settings' => ThemeSettings::defaults()]);
+                ThemeSettings::flush();
 
                 return 'Created';
             }
@@ -63,88 +85,53 @@ class AwrelInstallCommand extends Command
             return 'Skipped (already exists)';
         });
 
-        // ── 4. Auto-wire service provider ──
-
         $this->wireServiceProvider();
-
-        // ── 5. Auto-wire plugin and fix paths ──
-
-        $this->wirePanelPlugin();
+        $panelFile = $this->wirePanelPlugin();
         $this->fixViteConfig();
 
-        // ── 7. Done ──
+        $this->components->task('Syncing Filament assets', function (): bool {
+            try {
+                $this->callSilently('filament:assets');
+            } catch (\Throwable) {
+                return false;
+            }
+
+            return true;
+        });
+
+        AwrelActivity::log('system.installed', 'Awrel Theme installed and configured.');
 
         $this->components->info('Awrel Theme installed successfully.');
 
+        if ($panelFile !== null) {
+            $this->components->twoColumnDetail(
+                '<fg=green;options=bold>Plugin registered</>',
+                $panelFile,
+            );
+        }
+
         $this->components->twoColumnDetail(
-            '<fg=green;options=bold>Plugin registered</>',
-            'AdminPanelProvider',
-        );
-        $this->components->twoColumnDetail(
-            '<fg=green;options=bold>Service provider registered</>',
+            '<fg=green;options=bold>Service provider</>',
             'bootstrap/providers.php',
-        );
-        $this->components->twoColumnDetail(
-            '<fg=green;options=bold>Theme CSS linked</>',
-            'resources/css/filament/admin/theme.css',
         );
 
         $this->newLine();
         $this->components->bulletList([
-            'Build assets:',
-            '    npm run build',
-            '',
-            'Login and visit Settings > Awrel Theme Settings to customize.',
+            'Login to your Filament panel and visit Settings > Awrel Theme Settings to customize.',
+            'Try one-click Theme Presets, Live Preview, or press Alt+Shift+Z for Zen Mode.',
         ]);
 
         return self::SUCCESS;
     }
 
-    protected function installThemeCss(): string
-    {
-        return 'Handled by FilamentAsset';
-    }
-
     /**
-     * Recursively delete a directory and all its contents.
-     */
-    protected function rmdirRecursive(string $dir): void
-    {
-        if (! is_dir($dir)) {
-            return;
-        }
-
-        $items = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(
-                $dir,
-                \RecursiveDirectoryIterator::SKIP_DOTS,
-            ),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($items as $item) {
-            if ($item->isDir()) {
-                rmdir($item->getRealPath());
-            } else {
-                unlink($item->getRealPath());
-            }
-        }
-
-        rmdir($dir);
-    }
-
-    /**
-     * Register the service provider in bootstrap/providers.php.
-     *
-     * Laravel auto-discovery already handles this via composer.json extra.laravel.providers,
-     * but we add it here for explicitness and to ensure it works even with
-     * auto-discovery disabled.
+     * Register the service provider in bootstrap/providers.php (Laravel 11+).
      */
     protected function wireServiceProvider(): void
     {
         $path = base_path('bootstrap/providers.php');
 
-        if (! file_exists($path)) {
+        if (! File::exists($path)) {
             $this->components->warn(
                 'bootstrap/providers.php not found. Skipping service provider registration.',
             );
@@ -152,120 +139,78 @@ class AwrelInstallCommand extends Command
             return;
         }
 
-        $contents = file_get_contents($path);
+        $contents = File::get($path);
         $className = 'AwrelThemeServiceProvider';
-        $fqn = 'Khoirulaksara\\Awrel\\'.$className;
-        $useStatement = 'use '.$fqn.';';
+        $useStatement = 'use Khoirulaksara\\Awrel\\'.$className.';';
 
-        // Check if already registered (use statement OR return array entry)
         if (str_contains($contents, $className)) {
             $this->components->task(
                 'Registering service provider',
-                fn () => 'Skipped (already registered)',
+                fn (): string => 'Skipped (already registered)',
             );
 
             return;
         }
 
-        // Add use statement before the return array
         $contents = preg_replace(
-            "/^(return\s+)/m",
+            '/^(return\s+)/m',
             $useStatement."\n\n$1",
             $contents,
             1,
-        );
+        ) ?? $contents;
 
-        // Add to the return array
         $contents = preg_replace(
-            "/(return\s+\[)/",
+            '/(return\s+\[)/',
             "$1\n    ".$className.'::class,',
             $contents,
             1,
-        );
+        ) ?? $contents;
 
-        file_put_contents($path, $contents);
+        File::put($path, $contents);
 
         $this->components->task(
             'Registering service provider',
-            fn () => 'Registered',
+            fn (): string => 'Registered',
         );
     }
 
     /**
-     * Add AwrelPlugin to AdminPanelProvider.php.
+     * Add AwrelPlugin to the target Filament PanelProvider.
      */
-    protected function wirePanelPlugin(): void
+    protected function wirePanelPlugin(): ?string
     {
-        $paths = [
-            app_path('Providers/Filament/AdminPanelProvider.php'),
-            // Also check common alternative paths
-        ];
+        $panelPath = $this->resolvePanelProviderPath();
 
-        $panelPath = null;
-        foreach ($paths as $path) {
-            if (file_exists($path)) {
-                $panelPath = $path;
-                break;
-            }
-        }
-
-        if (! $panelPath) {
+        if ($panelPath === null) {
             $this->components->warn(
-                'AdminPanelProvider.php not found. Skipping plugin registration.',
+                'No Filament PanelProvider found. Add ->plugin(AwrelPlugin::make()) manually to your panel.',
             );
 
-            return;
+            return null;
         }
 
-        $contents = file_get_contents($panelPath);
-        $import = "use Khoirulaksara\Awrel\AwrelPlugin;";
-        $importPage =
-            "use Khoirulaksara\Awrel\Filament\Pages\ThemeSettingsPage;";
-
-        // ── Add imports if missing ──
+        $contents = File::get($panelPath);
+        $import = 'use Khoirulaksara\\Awrel\\AwrelPlugin;';
         $changed = false;
 
         if (! str_contains($contents, $import)) {
-            $pattern = '/^(use\s+.+;)$/m';
-            if (preg_match_all($pattern, $contents, $matches, PREG_SET_ORDER)) {
-                $lastUse = end($matches);
-                $pos = strpos($contents, $lastUse[0]) + strlen($lastUse[0]);
+            if (preg_match_all('/^(use\s+.+;)$/m', $contents, $matches, PREG_OFFSET_CAPTURE)) {
+                $lastUse = end($matches[0]);
+                $pos = $lastUse[1] + strlen($lastUse[0]);
                 $contents = substr_replace($contents, "\n".$import, $pos, 0);
                 $changed = true;
             }
         }
 
-        if (! str_contains($contents, $importPage)) {
-            $pattern = '/^(use\s+.+;)$/m';
-            if (preg_match_all($pattern, $contents, $matches, PREG_SET_ORDER)) {
-                $lastUse = end($matches);
-                $pos = strpos($contents, $lastUse[0]) + strlen($lastUse[0]);
-                $contents = substr_replace(
-                    $contents,
-                    "\n".$importPage,
-                    $pos,
-                    0,
-                );
-                $changed = true;
-            }
-        }
-
-        // ── Add ->plugin(…) at the end of the return statement ──
-        $pluginCall =
-            '->plugin(AwrelPlugin::make()->faviconSpinner()->stickyTableActions())';
-
         if (! str_contains($contents, 'AwrelPlugin::make()')) {
-            // Find `return $panel` to anchor the search
             $returnPos = strpos($contents, 'return $panel');
-            if ($returnPos === false) {
-                $this->components->warn(
-                    "Could not find 'return \$panel' in panel file.",
-                );
 
-                return;
+            if ($returnPos === false) {
+                $this->components->warn("Could not find 'return \$panel' in ".basename($panelPath).'.');
+
+                return basename($panelPath);
             }
 
-            // From there, find the LAST `);` (the return statement closing)
             $searchStart = $returnPos;
             $closingPos = false;
 
@@ -275,78 +220,81 @@ class AwrelInstallCommand extends Command
             }
 
             if ($closingPos === false) {
-                $this->components->warn(
-                    "Could not find closing ');' for the return statement.",
-                );
+                $this->components->warn("Could not find closing ');' in ".basename($panelPath).'.');
 
-                return;
+                return basename($panelPath);
             }
 
-            // Replace `);` with `)\n            ->plugin(...);`
-            // This preserves `]` before `)` in `]);`
             $contents = substr_replace(
                 $contents,
-                ")\n            ".$pluginCall.';',
+                ")\n            ->plugin(AwrelPlugin::make());",
                 $closingPos,
-                2, // length of ');'
+                2,
             );
             $changed = true;
         }
 
         if ($changed) {
-            file_put_contents($panelPath, $contents);
-
+            File::put($panelPath, $contents);
             $this->components->task(
                 'Wiring plugin to panel',
-                fn () => 'Updated '.class_basename($panelPath),
+                fn (): string => 'Updated '.basename($panelPath),
             );
         } else {
             $this->components->task(
                 'Wiring plugin to panel',
-                fn () => 'Skipped (already configured)',
+                fn (): string => 'Skipped (already configured)',
             );
         }
+
+        return basename($panelPath);
     }
 
-    /**
-     * Ensure viteTheme is set in AdminPanelProvider.
-     * Handled by FilamentAsset - this method only cleans up stale paths.
-     */
-    protected function fixViteThemePath(): void
+    protected function resolvePanelProviderPath(): ?string
     {
-        // CSS is now registered via FilamentAsset::register() in the service provider.
-        // This method is kept for backward compatibility and cleanup only.
+        $panelName = ucfirst((string) $this->option('panel'));
+        $preferred = app_path("Providers/Filament/{$panelName}PanelProvider.php");
+
+        if (File::exists($preferred)) {
+            return $preferred;
+        }
+
+        $directory = app_path('Providers/Filament');
+        if (! File::isDirectory($directory)) {
+            return null;
+        }
+
+        foreach (File::glob($directory.'/*PanelProvider.php') as $candidate) {
+            return $candidate;
+        }
+
+        return null;
     }
 
     /**
-     * Fix vite.config.js to remove stale vendor CSS references.
-     *
-     * Removes any stale vendor-path CSS references from old installs.
-     * The theme CSS is now registered via FilamentAsset.
+     * Remove any stale vendor-path CSS references from old installs in vite.config.js.
      */
     protected function fixViteConfig(): void
     {
         $vitePath = base_path('vite.config.js');
 
-        if (! file_exists($vitePath)) {
+        if (! File::exists($vitePath)) {
             return;
         }
 
-        $contents = file_get_contents($vitePath);
+        $contents = File::get($vitePath);
         $original = $contents;
 
-        // Remove any input lines referencing the stale vendor CSS path
         $contents = preg_replace(
             '/\s*[\'"][^\'"]*resources\/css\/vendor\/awrel[^\'"]*[\'"][,\s]*\n?/',
             "\n",
             $contents,
-        );
+        ) ?? $contents;
 
-        // Clean up extra blank lines left behind
-        $contents = preg_replace("/\n{3,}/", "\n\n", $contents);
+        $contents = preg_replace("/\n{3,}/", "\n\n", $contents) ?? $contents;
 
         if ($contents !== $original) {
-            file_put_contents($vitePath, $contents);
+            File::put($vitePath, $contents);
         }
     }
 }

@@ -7,18 +7,76 @@ use Illuminate\Support\Facades\Storage;
 use Khoirulaksara\Awrel\Models\AwrelSetting;
 
 /**
- * Central helper for reading Awrel theme settings.
+ * Central helper for reading and persisting Awrel theme settings.
  *
- * Reads from the database settings table with a fallback
- * to the config defaults. Results are cached in memory
- * for the duration of the request.
+ * Reads from the database settings table with a fallback to config defaults.
+ * Results are cached both in-memory (per request) and in Laravel's cache store,
+ * with automatic invalidation on every write.
  */
 class ThemeSettings
 {
+    private const CACHE_KEY = 'awrel_settings';
+
+    private const CACHE_TTL_SECONDS = 300;
+
+    /** @var list<string> */
+    private const ALLOWED_KEYS = [
+        'favicon_spinner',
+        'sticky_table_actions',
+        'loading_bar',
+        'spa_mode',
+        'spa_prefetch',
+        'page_transition',
+        'button_submit_loading',
+        'unsaved_changes_guard',
+        'zen_mode',
+        'keyboard_shortcuts',
+        'quick_theme_switcher',
+        'scroll_to_top',
+        'offline_banner',
+        'toast_countdown',
+        'environment_badge',
+        'table_striped_rows',
+        'table_hover_highlight',
+        'click_to_copy_feedback',
+        'floating_customizer',
+        'command_palette',
+        'ambient_gradient',
+        'saved_table_views',
+        'pinned_favorites',
+        'primary_color',
+        'font_family',
+        'border_radius',
+        'density',
+        'topbar_style',
+        'card_style',
+        'sidebar_active_style',
+        'sidebar_width',
+        'brand_name',
+        'logo_path',
+        'logo_monochrome_topbar',
+        'favicon_path',
+        'announcement_enabled',
+        'announcement_text',
+        'announcement_color',
+        'announcement_dismissible',
+        'footer_text',
+        'custom_css',
+        'login_layout',
+        'login_background_color',
+        'login_background_image',
+        'layout_variant',
+        'boxed_layout',
+        'sidebar_position',
+    ];
+
+    /** @var array<string, mixed>|null */
     private static ?array $settings = null;
 
     /**
      * Override settings in-memory for the current request.
+     *
+     * @param  array<string, mixed>  $settings
      */
     public static function setOverride(array $settings): void
     {
@@ -26,7 +84,22 @@ class ThemeSettings
     }
 
     /**
-     * Get all settings (merged DB over config defaults).
+     * Get default settings from config (excluding presets metadata).
+     *
+     * @return array<string, mixed>
+     */
+    public static function defaults(): array
+    {
+        $config = config('awrel', []);
+        unset($config['presets']);
+
+        return $config;
+    }
+
+    /**
+     * Get all settings (merged DB values over config defaults).
+     *
+     * @return array<string, mixed>
      */
     public static function all(): array
     {
@@ -34,20 +107,24 @@ class ThemeSettings
             return static::$settings;
         }
 
-        $defaults = config('awrel', []);
+        $defaults = static::defaults();
 
-        return static::$settings = Cache::remember('awrel_settings', 300, function () use ($defaults) {
-            $db = [];
+        $cached = Cache::get(self::CACHE_KEY);
+        if (is_array($cached)) {
+            return static::$settings = array_merge($defaults, $cached);
+        }
 
-            try {
-                $record = AwrelSetting::record();
-                $db = $record->settings ?? [];
-            } catch (\Throwable) {
-                // Table may not exist yet (fresh install, first migration)
-            }
+        try {
+            $record = AwrelSetting::record();
+            $db = is_array($record->settings) ? $record->settings : [];
+            Cache::put(self::CACHE_KEY, $db, self::CACHE_TTL_SECONDS);
 
-            return array_merge($defaults, $db);
-        });
+            return static::$settings = array_merge($defaults, $db);
+        } catch (\Throwable) {
+            // Table may not exist yet (fresh install, before first migration).
+            // Intentionally do not persist this fallback to Cache.
+            return static::$settings = $defaults;
+        }
     }
 
     /**
@@ -59,16 +136,82 @@ class ThemeSettings
     }
 
     /**
-     * Save settings to the database.
+     * Save settings to the database and invalidate all caches.
+     *
+     * @param  array<string, mixed>  $settings
      */
     public static function save(array $settings): void
     {
+        $filtered = array_intersect_key($settings, array_flip(self::ALLOWED_KEYS));
         $record = AwrelSetting::record();
-        $merged = array_merge($record->settings ?? [], $settings);
+        $merged = array_merge($record->settings ?? [], $filtered);
+
         $record->update(['settings' => $merged]);
 
-        // Clear the in-memory cache
-        static::$settings = null;
+        static::flush();
+    }
+
+    /**
+     * Reset all settings back to config defaults.
+     */
+    public static function reset(): void
+    {
+        $record = AwrelSetting::record();
+        $record->update(['settings' => static::defaults()]);
+
+        static::flush();
+    }
+
+    /**
+     * Apply a curated preset by key and persist it.
+     */
+    public static function applyPreset(string $presetKey): bool
+    {
+        $preset = static::presets()[$presetKey] ?? null;
+
+        if (! is_array($preset)) {
+            return false;
+        }
+
+        static::save($preset);
+
+        return true;
+    }
+
+    /**
+     * Export current theme settings as a formatted JSON string.
+     */
+    public static function exportJson(): string
+    {
+        $exportable = array_intersect_key(static::all(), array_flip(self::ALLOWED_KEYS));
+
+        return (string) json_encode($exportable, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Import theme settings from a JSON string (strictly filtered to allowed keys).
+     */
+    public static function importJson(string $json): bool
+    {
+        try {
+            $decoded = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return false;
+        }
+
+        if (! is_array($decoded)) {
+            return false;
+        }
+
+        $filtered = array_intersect_key($decoded, array_flip(self::ALLOWED_KEYS));
+
+        if ($filtered === []) {
+            return false;
+        }
+
+        static::save($filtered);
+
+        return true;
     }
 
     /**
@@ -80,19 +223,28 @@ class ThemeSettings
         $current = $record->settings ?? [];
         unset($current[$key]);
         $record->update(['settings' => $current]);
-        static::$settings = null;
+
+        static::flush();
     }
 
     /**
-     * Flush the in-memory cache (useful for testing).
+     * Flush both in-memory and persistent caches.
      */
     public static function flush(): void
     {
         static::$settings = null;
+
+        try {
+            Cache::forget(self::CACHE_KEY);
+        } catch (\Throwable) {
+            // Cache store unavailable in early bootstrap / minimal test env.
+        }
     }
 
     /**
-     * Get all defined presets from config.
+     * Get all defined theme presets from config.
+     *
+     * @return array<string, array<string, mixed>>
      */
     public static function presets(): array
     {
@@ -101,7 +253,7 @@ class ThemeSettings
 
     /*
     |--------------------------------------------------------------------------
-    | Convenience Getters — General
+    | Convenience Getters — General & Micro-interactions
     |--------------------------------------------------------------------------
     */
 
@@ -120,6 +272,16 @@ class ThemeSettings
         return (bool) static::get('loading_bar', true);
     }
 
+    public static function isSpaModeEnabled(): bool
+    {
+        return (bool) static::get('spa_mode', true);
+    }
+
+    public static function isSpaPrefetchEnabled(): bool
+    {
+        return (bool) static::get('spa_prefetch', false);
+    }
+
     public static function isPageTransitionEnabled(): bool
     {
         return (bool) static::get('page_transition', true);
@@ -135,25 +297,182 @@ class ThemeSettings
         return (bool) static::get('unsaved_changes_guard', true);
     }
 
+    public static function isZenModeEnabled(): bool
+    {
+        return (bool) static::get('zen_mode', true);
+    }
+
+    public static function isKeyboardShortcutsEnabled(): bool
+    {
+        return (bool) static::get('keyboard_shortcuts', true);
+    }
+
+    public static function isQuickThemeSwitcherEnabled(): bool
+    {
+        return (bool) static::get('quick_theme_switcher', true);
+    }
+
+    public static function isScrollToTopEnabled(): bool
+    {
+        return (bool) static::get('scroll_to_top', true);
+    }
+
+    public static function isOfflineBannerEnabled(): bool
+    {
+        return (bool) static::get('offline_banner', true);
+    }
+
+    public static function isToastCountdownEnabled(): bool
+    {
+        return (bool) static::get('toast_countdown', true);
+    }
+
+    public static function isEnvironmentBadgeEnabled(): bool
+    {
+        return (bool) static::get('environment_badge', true);
+    }
+
+    public static function isTableStripedRowsEnabled(): bool
+    {
+        return (bool) static::get('table_striped_rows', false);
+    }
+
+    public static function isTableHoverHighlightEnabled(): bool
+    {
+        return (bool) static::get('table_hover_highlight', true);
+    }
+
+    public static function isClickToCopyFeedbackEnabled(): bool
+    {
+        return (bool) static::get('click_to_copy_feedback', true);
+    }
+
+    public static function isFloatingCustomizerEnabled(): bool
+    {
+        return (bool) static::get('floating_customizer', true);
+    }
+
+    public static function isCommandPaletteEnabled(): bool
+    {
+        return (bool) static::get('command_palette', true);
+    }
+
+    public static function isAmbientGradientEnabled(): bool
+    {
+        return (bool) static::get('ambient_gradient', true);
+    }
+
+    public static function isSavedTableViewsEnabled(): bool
+    {
+        return (bool) static::get('saved_table_views', true);
+    }
+
+    public static function isPinnedFavoritesEnabled(): bool
+    {
+        return (bool) static::get('pinned_favorites', true);
+    }
+
     /*
     |--------------------------------------------------------------------------
-    | Convenience Getters — Appearance
+    | Convenience Getters — Announcement, Footer & Custom CSS
+    |--------------------------------------------------------------------------
+    */
+
+    public static function isAnnouncementEnabled(): bool
+    {
+        return (bool) static::get('announcement_enabled', false);
+    }
+
+    public static function announcementText(): ?string
+    {
+        $text = static::get('announcement_text');
+
+        return is_string($text) && trim($text) !== '' ? trim($text) : null;
+    }
+
+    public static function announcementColor(): string
+    {
+        $color = (string) static::get('announcement_color', 'primary');
+
+        return in_array($color, ['primary', 'info', 'success', 'warning', 'danger'], true)
+            ? $color
+            : 'primary';
+    }
+
+    public static function isAnnouncementDismissible(): bool
+    {
+        return (bool) static::get('announcement_dismissible', true);
+    }
+
+    public static function footerText(): ?string
+    {
+        $text = static::get('footer_text');
+
+        return is_string($text) && trim($text) !== '' ? trim($text) : null;
+    }
+
+    public static function customCss(): ?string
+    {
+        $css = static::get('custom_css');
+
+        return is_string($css) && trim($css) !== '' ? $css : null;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Convenience Getters — Appearance & Surfaces
     |--------------------------------------------------------------------------
     */
 
     public static function primaryColor(): string
     {
-        return static::get('primary_color', '#f59e0b');
+        return (string) static::get('primary_color', '#f59e0b');
     }
 
     public static function fontFamily(): string
     {
-        return static::get('font_family', 'Plus Jakarta Sans');
+        return (string) static::get('font_family', 'Plus Jakarta Sans');
     }
 
-    public static function borderradius(): string
+    public static function borderRadius(): string
     {
-        return static::get('border_radius', '2xl');
+        return (string) static::get('border_radius', '2xl');
+    }
+
+    public static function density(): string
+    {
+        $value = (string) static::get('density', 'comfortable');
+
+        return in_array($value, ['compact', 'comfortable', 'spacious'], true)
+            ? $value
+            : 'comfortable';
+    }
+
+    public static function topbarStyle(): string
+    {
+        $value = (string) static::get('topbar_style', 'glass');
+
+        return in_array($value, ['glass', 'solid', 'minimal'], true)
+            ? $value
+            : 'glass';
+    }
+
+    public static function cardStyle(): string
+    {
+        $value = (string) static::get('card_style', 'elevated');
+
+        return in_array($value, ['elevated', 'bordered', 'glass'], true)
+            ? $value
+            : 'elevated';
+    }
+
+    public static function sidebarActiveStyle(): string
+    {
+        $value = (string) static::get('sidebar_active_style', 'left-bar');
+
+        return in_array($value, ['pill', 'left-bar', 'soft-glow'], true)
+            ? $value
+            : 'left-bar';
     }
 
     /*
@@ -161,6 +480,40 @@ class ThemeSettings
     | Convenience Getters — Branding
     |--------------------------------------------------------------------------
     */
+
+    public static function brandName(): ?string
+    {
+        $name = static::get('brand_name');
+
+        return is_string($name) && trim($name) !== '' ? trim($name) : null;
+    }
+
+    public static function isLogoMonochromeTopbar(): bool
+    {
+        return (bool) static::get('logo_monochrome_topbar', false);
+    }
+
+    public static function faviconPath(): ?string
+    {
+        $path = static::get('favicon_path');
+
+        return is_string($path) && $path !== '' ? $path : null;
+    }
+
+    public static function faviconUrl(): ?string
+    {
+        $path = static::faviconPath();
+
+        if (! $path) {
+            return null;
+        }
+
+        try {
+            return Storage::disk('public')->url($path);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
 
     public static function logoPath(): ?string
     {
@@ -192,7 +545,7 @@ class ThemeSettings
 
     public static function loginLayout(): string
     {
-        return static::get('login_layout', 'centered');
+        return (string) static::get('login_layout', 'centered');
     }
 
     public static function loginBackgroundColor(): ?string
@@ -232,7 +585,7 @@ class ThemeSettings
 
     public static function layoutVariant(): string
     {
-        return static::get('layout_variant', 'sidebar');
+        return (string) static::get('layout_variant', 'sidebar');
     }
 
     public static function isHorizontalNavigation(): bool
@@ -247,12 +600,15 @@ class ThemeSettings
 
     public static function sidebarWidth(): int
     {
-        return (int) static::get('sidebar_width', 256);
+        $raw = static::get('sidebar_width');
+        $width = is_numeric($raw) ? (int) $raw : 256;
+
+        return max(180, min(400, $width));
     }
 
     public static function sidebarPosition(): string
     {
-        return static::get('sidebar_position', 'left');
+        return (string) static::get('sidebar_position', 'left');
     }
 
     public static function isSidebarRight(): bool

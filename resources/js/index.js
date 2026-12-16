@@ -1,43 +1,58 @@
 // ═══════════════════════════════════════════════════════════════════════════════
-// AWREL — Alpine Component Registrations & Global DOM Features
+// AWREL — Global Micro-Interactions, Live Preview, Zen Mode & Shortcuts
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// This module may execute before OR after DOMContentLoaded (Filament can inject
-// the asset lazily, and it persists across wire:navigate swaps). Therefore:
-//   • Event listeners + Livewire hooks are registered at module level so they
-//     never miss their window (livewire:init / livewire:navigating can fire
-//     before DOMContentLoaded in some load orderings).
-//   • DOM-touching setup (skeleton observers, sticky actions) is deferred via
-//     whenReady(), which runs immediately if the DOM is already parsed.
 (() => {
+    const RADIUS_MAP = {
+        sm: "0.375rem",
+        md: "0.5rem",
+        lg: "0.75rem",
+        xl: "1rem",
+        "2xl": "1.25rem",
+    };
+
     function whenReady(fn) {
         if (document.readyState !== "loading") {
             fn();
         } else {
-            document.addEventListener("DOMContentLoaded", fn);
+            document.addEventListener("DOMContentLoaded", fn, { once: true });
         }
     }
 
-    // Respect the user's OS/browser "reduce motion" preference.
-    // All decorative animations (shake, shimmer, loading bar transitions,
-    // favicon spinner, page transitions) should gate on this.
     function prefersReducedMotion() {
         return (
-            window.matchMedia &&
+            typeof window.matchMedia === "function" &&
             window.matchMedia("(prefers-reduced-motion: reduce)").matches
         );
     }
 
+    function onLivewireReady(callback) {
+        if (typeof Livewire !== "undefined" && typeof Livewire.hook === "function") {
+            callback();
+            return;
+        }
+        document.addEventListener("livewire:init", callback, { once: true });
+    }
+
+    function isEditableTarget(el) {
+        if (!el) return false;
+        const tag = el.tagName;
+        return (
+            tag === "INPUT" ||
+            tag === "TEXTAREA" ||
+            tag === "SELECT" ||
+            el.isContentEditable
+        );
+    }
+
     function resolvePrimaryColor() {
-        const computed =
-            getComputedStyle(document.documentElement).getPropertyValue(
-                "--color-primary-500",
-            ) ||
-            getComputedStyle(document.documentElement).getPropertyValue(
-                "--primary-500",
-            ) ||
-            "245 158 11";
-        let color = computed.trim();
+        const style = getComputedStyle(document.documentElement);
+        const raw =
+            style.getPropertyValue("--color-primary-500") ||
+            style.getPropertyValue("--primary-500") ||
+            "rgb(245 158 11)";
+        let color = raw.trim();
+
         if (/^\d+\s+\d+\s+\d+$/.test(color)) {
             color = `rgb(${color.split(/\s+/).join(",")})`;
         } else if (
@@ -50,142 +65,126 @@
         ) {
             color = `rgb(${color})`;
         }
-        return color;
+
+        return color || "#f59e0b";
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // LOADING BAR (opt-in via data-awrel-loading-bar)
+    // LIVE THEME PREVIEW BRIDGE (ThemeSettingsPage -> Instant DOM Updates)
     // ─────────────────────────────────────────────────────────────────────────
-    // The bar is appended to documentElement (not body) so it survives
-    // wire:navigate body swaps and stays visible across the whole navigation.
-    const LOADING_BAR_MIN_BUILDUP_MS = 400; // keep build-up visible on fast requests
-    const NAVIGATE_FLAG_TIMEOUT_MS = 15000; // safety net so isNavigating can't stick
-
-    let loadingBar = null;
-    let progressInterval = null;
-    let progressWidth = 0;
-    
-    let progressStartedAt = 0;
-    let completeTimer = null;
-    let lastEndAt = 0;
-    const PROGRESS_COOLDOWN_MS = 1500;
-
-    function isLoadingBarEnabled() {
-        return (
-            document.documentElement.dataset.awrelLoadingBar !== undefined
-        );
-    }
-
-    function createLoadingBarNode() {
-        const color = resolvePrimaryColor();
-        const bar = document.createElement("div");
-        bar.id = "awrel-loading-bar";
-        bar.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 0%;
-            height: 5px;
-            background-color: ${color};
-            box-shadow: 0 1px 10px ${color}, 0 0 3px ${color};
-            z-index: 2147483647;
-            pointer-events: none;
-            opacity: 0;
-            transition: width 0.2s ease, opacity 0.3s ease;
-        `;
-        return bar;
-    }
-
-    function ensureLoadingBar() {
-        if (!loadingBar || !loadingBar.isConnected) {
-            loadingBar =
-                document.getElementById("awrel-loading-bar") ||
-                createLoadingBarNode();
-        }
+    function applyColorShades(shades) {
+        if (!shades || typeof shades !== "object") return;
         const root = document.documentElement;
-        if (loadingBar.parentNode !== root) {
-            root.appendChild(loadingBar);
-        }
-        const color = resolvePrimaryColor();
-        loadingBar.style.backgroundColor = color;
-        loadingBar.style.boxShadow = `0 1px 10px ${color}, 0 0 3px ${color}`;
-        return loadingBar;
-    }
-
-    function clearProgressTimers() {
-        if (progressInterval) {
-            clearInterval(progressInterval);
-            progressInterval = null;
-        }
-        if (completeTimer) {
-            clearTimeout(completeTimer);
-            completeTimer = null;
-        }
-    }
-
-    function startProgress() {
-        if (!isLoadingBarEnabled()) return;
-        if (Date.now() - lastEndAt < PROGRESS_COOLDOWN_MS) return;
-        clearProgressTimers();
-        const bar = ensureLoadingBar();
-        progressWidth = 0;
-        bar.style.transition = "none";
-        bar.style.width = "0%";
-        bar.style.opacity = "1";
-        void bar.offsetHeight; // force reflow so the transition resets cleanly
-        bar.style.transition =
-            "width 0.4s cubic-bezier(0.08, 0.82, 0.17, 1), opacity 0.3s ease";
-        progressWidth = 20;
-        bar.style.width = progressWidth + "%";
-        progressStartedAt = Date.now();
-        progressInterval = setInterval(() => {
-            if (progressWidth < 85) {
-                progressWidth += Math.random() * 5;
-                bar.style.width = progressWidth + "%";
+        Object.entries(shades).forEach(([shade, value]) => {
+            let normalized = value;
+            if (Array.isArray(value) && value.length === 3) {
+                normalized = `rgb(${value[0]} ${value[1]} ${value[2]})`;
+            } else if (typeof value === "string" && /^\d+\s+\d+\s+\d+$/.test(value.trim())) {
+                normalized = `rgb(${value.trim()})`;
             }
-        }, 250);
+            if (typeof normalized === "string" && normalized !== "") {
+                root.style.setProperty(`--color-primary-${shade}`, normalized);
+                root.style.setProperty(`--primary-${shade}`, normalized);
+            }
+        });
     }
 
-    function finishProgress() {
-        lastEndAt = Date.now();
-        completeTimer = null;
-        if (!isLoadingBarEnabled()) return;
-        const bar = ensureLoadingBar();
-        if (progressInterval) {
-            clearInterval(progressInterval);
-            progressInterval = null;
+    function ensureGoogleFontLoaded(fontName) {
+        if (
+            !fontName ||
+            ["sans-serif", "serif", "monospace", "system-ui"].includes(fontName.toLowerCase())
+        ) {
+            return;
         }
-        bar.style.transition = "width 0.2s ease, opacity 0.3s ease";
-        bar.style.width = "100%";
-        completeTimer = setTimeout(() => {
-            bar.style.opacity = "0";
-            completeTimer = setTimeout(() => {
-                bar.style.width = "0%";
-                completeTimer = null;
-            }, 300);
-        }, 250);
+        const id = "awrel-live-font-" + fontName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        if (document.getElementById(id)) return;
+        const link = document.createElement("link");
+        link.id = id;
+        link.rel = "stylesheet";
+        link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontName).replace(/%20/g, "+")}:wght@300;400;500;600;700&display=swap`;
+        document.head.appendChild(link);
     }
 
-    function endProgress() {
-        if (!isLoadingBarEnabled()) return;
-        ensureLoadingBar();
-        // Guarantee the build-up is perceivable even on very fast requests.
-        const elapsed = Date.now() - progressStartedAt;
-        const delay = Math.max(0, LOADING_BAR_MIN_BUILDUP_MS - elapsed);
-        if (completeTimer) clearTimeout(completeTimer);
-        completeTimer = setTimeout(finishProgress, delay);
-    }
+    window.addEventListener("awrel-color-synced", (event) => {
+        const detail = event.detail || {};
+        if (detail.color) {
+            document.documentElement.dataset.awrelPrimaryColor = detail.color;
+        }
+        if (detail.shades) {
+            applyColorShades(detail.shades);
+        }
+        window.dispatchEvent(new CustomEvent("awrel-sync-drawer"));
+    });
+
+    window.addEventListener("awrel-preview-updated", (event) => {
+        const detail = event.detail || {};
+        const root = document.documentElement;
+
+        if (detail.font) {
+            ensureGoogleFontLoaded(detail.font);
+            const fontStack = `"${detail.font}", ui-sans-serif, system-ui, sans-serif`;
+            root.style.setProperty("--awrel-font-family", fontStack);
+            root.style.setProperty("--font-sans", fontStack);
+            root.style.setProperty("--font-family-sans", fontStack);
+            document.body.style.fontFamily = fontStack;
+        }
+
+        if (detail.radius && RADIUS_MAP[detail.radius]) {
+            root.style.setProperty("--awrel-border-radius", RADIUS_MAP[detail.radius]);
+            root.dataset.awrelRadius = detail.radius;
+        }
+
+        if (detail.density) {
+            root.dataset.awrelDensity = detail.density;
+        }
+
+        if (detail.topbarStyle) {
+            root.dataset.awrelTopbarStyle = detail.topbarStyle;
+        }
+
+        if (detail.cardStyle) {
+            root.dataset.awrelCardStyle = detail.cardStyle;
+        }
+
+        if (detail.sidebarActiveStyle) {
+            root.dataset.awrelSidebarActive = detail.sidebarActiveStyle;
+        }
+
+        if (typeof detail.sidebarWidth === "number" && detail.sidebarWidth >= 180 && detail.sidebarWidth <= 400) {
+            root.style.setProperty("--awrel-sidebar-width", `${detail.sidebarWidth}px`);
+        }
+
+        const boolFlags = {
+            stickyTableActions: "awrelStickyActions",
+            faviconSpinner: "awrelFaviconSpinner",
+            loadingBar: "awrelLoadingBar",
+            pageTransition: "awrelPageTransition",
+            zenMode: "awrelZenMode",
+            keyboardShortcuts: "awrelKeyboardShortcuts",
+        };
+
+        Object.entries(boolFlags).forEach(([prop, datasetKey]) => {
+            if (typeof detail[prop] === "boolean") {
+                if (detail[prop]) {
+                    root.dataset[datasetKey] = "";
+                } else {
+                    delete root.dataset[datasetKey];
+                }
+            }
+        });
+
+        if (typeof detail.stickyTableActions === "boolean") {
+            document.body.classList.toggle("awrel-sticky-actions", detail.stickyTableActions);
+        }
+
+        window.dispatchEvent(new CustomEvent("awrel-sync-drawer"));
+    });
 
     // ─────────────────────────────────────────────────────────────────────────
     // ANIMATED FAVICON SPINNER (opt-in via data-awrel-favicon-spinner)
-    //
-    // Draws a rotating arc ring directly on a canvas — no external image is
-    // loaded into the canvas, so the canvas is never tainted and toDataURL is
-    // always safe (the previous version tried drawImage() on the favicon and
-    // silently failed on SVG / tainted sources).
     // ─────────────────────────────────────────────────────────────────────────
     const FAVICON_SIZE = 32;
-    const FAVICON_SPINNER_MIN_MS = 500; // keep the spinner legible on very fast requests
+    const FAVICON_SPINNER_MIN_MS = 450;
 
     let isSpinnerActive = false;
     let faviconAnimationId = null;
@@ -194,13 +193,11 @@
     let faviconAngle = 0;
     let faviconStartedAt = 0;
     let faviconStopTimer = null;
-    let originalFaviconHrefs = new Map();
-    let originalFaviconTypes = new Map();
+    const originalFaviconHrefs = new Map();
+    const originalFaviconTypes = new Map();
 
     function isFaviconSpinnerEnabled() {
-        return (
-            document.documentElement.dataset.awrelFaviconSpinner !== undefined
-        );
+        return document.documentElement.dataset.awrelFaviconSpinner !== undefined;
     }
 
     function getFaviconElements() {
@@ -246,7 +243,6 @@
         ctx.translate(cx, cy);
         ctx.rotate(faviconAngle);
 
-        // Track (faint)
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, Math.PI * 2);
         ctx.strokeStyle = primaryColor;
@@ -255,7 +251,6 @@
         ctx.lineCap = "round";
         ctx.stroke();
 
-        // Moving arc (3/4 turn, tapered via gradient alpha)
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, Math.PI * 1.5);
         ctx.globalAlpha = 1;
@@ -265,12 +260,11 @@
         ctx.restore();
         ctx.globalAlpha = 1;
 
-        // Always-safe toDataURL: canvas is never tainted (no external images).
         let dataUrl;
         try {
             dataUrl = faviconCanvas.toDataURL("image/png");
-        } catch (e) {
-            return; // extremely unlikely; bail rather than spam the tab icon
+        } catch {
+            return;
         }
 
         getFaviconElements().forEach((el) => {
@@ -297,8 +291,7 @@
     }
 
     function startFaviconSpinner() {
-        if (!isFaviconSpinnerEnabled() || isSpinnerActive) return;
-        if (prefersReducedMotion()) return; // decorative animation — skip
+        if (!isFaviconSpinnerEnabled() || isSpinnerActive || prefersReducedMotion()) return;
         if (getFaviconElements().length === 0) return;
 
         captureOriginalFavicons();
@@ -327,8 +320,6 @@
 
     function stopFaviconSpinner() {
         if (!isSpinnerActive) return;
-        // Guarantee a minimum visible duration so the spinner is perceivable
-        // even on very fast requests, then restore the original favicon.
         const elapsed = Date.now() - faviconStartedAt;
         const delay = Math.max(0, FAVICON_SPINNER_MIN_MS - elapsed);
         if (faviconStopTimer) clearTimeout(faviconStopTimer);
@@ -336,103 +327,42 @@
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // LIVEWIRE LIFECYCLE HOOK INTEGRATION (registered at module level)
+    // LIVEWIRE LIFECYCLE INTEGRATION (uses Livewire's native progress bar)
     // ─────────────────────────────────────────────────────────────────────────
-    let isNavigating = false;
-    let navigateFlagTimer = null;
-    let activeProgressCount = 0;
-
-    function triggerStartProgress() {
-        activeProgressCount++;
-        if (activeProgressCount === 1) {
-            startProgress();
-        }
-    }
-
-    function triggerEndProgress() {
-        activeProgressCount--;
-        if (activeProgressCount <= 0) {
-            activeProgressCount = 0;
-            endProgress();
-        }
-    }
-
-    // Handle wire:navigate events (switching menus). Registered on document,
-    // which persists across SPA swaps, so these keep firing on every navigation.
-    document.addEventListener("livewire:navigating", function () {
-        isNavigating = true;
-        // Safety net: if livewire:navigated never fires for some reason, the
-        // flag (and thus the request-hook guard) would stick and disable ajax
-        // progress forever. Self-reset after a generous timeout.
-        if (navigateFlagTimer) clearTimeout(navigateFlagTimer);
-        navigateFlagTimer = setTimeout(() => {
-            isNavigating = false;
-            navigateFlagTimer = null;
-        }, NAVIGATE_FLAG_TIMEOUT_MS);
-        triggerStartProgress();
+    document.addEventListener("livewire:navigating", () => {
         startFaviconSpinner();
     });
 
-    document.addEventListener("livewire:navigated", function () {
-        isNavigating = false;
-        if (navigateFlagTimer) {
-            clearTimeout(navigateFlagTimer);
-            navigateFlagTimer = null;
-        }
-        triggerEndProgress();
+    document.addEventListener("livewire:navigated", () => {
         stopFaviconSpinner();
     });
 
-    // Hook into general Livewire requests (form submissions, table filters,
-    // save actions). Robust to load order: register immediately if Livewire is
-    // already bootstrapped, otherwise fall back to the livewire:init event.
-    function registerRequestHook() {
-        if (
-            typeof Livewire === "undefined" ||
-            typeof Livewire.hook !== "function"
-        ) {
-            return false;
-        }
-        Livewire.hook("request", ({ succeed, fail }) => {
-            // wire:navigate requests are already handled by livewire:navigating.
-            if (isNavigating) return;
-
-            triggerStartProgress();
-
-            succeed(function () {
-                triggerEndProgress();
-            });
-
-            fail(function () {
-                triggerEndProgress();
-            });
-        });
-        return true;
-    }
-
-    if (!registerRequestHook()) {
-        document.addEventListener("livewire:init", registerRequestHook);
-    }
-
     // ─────────────────────────────────────────────────────────────────────────
-    // DISABLED BUTTON SHAKE (always-on, gated by prefers-reduced-motion)
+    // DISABLED BUTTON SHAKE
     // ─────────────────────────────────────────────────────────────────────────
-    if (!prefersReducedMotion()) {
-        document.addEventListener("click", function (e) {
-            if (e.target.disabled && e.target.tagName === "BUTTON") {
-                e.target.classList.add("animate-shake");
-                setTimeout(function () {
-                    e.target.classList.remove("animate-shake");
-                }, 500);
-        }
+    document.addEventListener("pointerdown", (e) => {
+        if (prefersReducedMotion()) return;
+        const btn = e.target.closest?.('button:disabled, [role="button"][aria-disabled="true"]');
+        if (!btn) return;
+        btn.classList.remove("animate-shake");
+        void btn.offsetWidth;
+        btn.classList.add("animate-shake");
+        setTimeout(() => btn.classList.remove("animate-shake"), 500);
     });
-    } // end prefers-reduced-motion guard
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PAGE TRANSITION (opt-in via data-awrel-page-transition)
-    // Fade-in the main content area after wire:navigate.
+    // OPTIMISTIC SIDEBAR ACTIVE STATE & SNAPPY PAGE TRANSITION
     // ─────────────────────────────────────────────────────────────────────────
-    document.addEventListener("livewire:navigated", function () {
+    document.addEventListener("click", (e) => {
+        const navLink = e.target.closest?.("a.fi-sidebar-item-btn, a.fi-topbar-item-btn");
+        if (!navLink || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        document.querySelectorAll(".is-awrel-pending").forEach((el) => el.classList.remove("is-awrel-pending"));
+        navLink.classList.add("is-awrel-pending");
+    });
+
+    document.addEventListener("livewire:navigated", () => {
+        document.querySelectorAll(".is-awrel-pending").forEach((el) => el.classList.remove("is-awrel-pending"));
+
         if (document.documentElement.dataset.awrelPageTransition === undefined) return;
         if (prefersReducedMotion()) return;
 
@@ -442,35 +372,32 @@
             document.querySelector("main");
         if (!main) return;
 
-        // Remove any previous animation to ensure replay on double-navigate.
         main.style.animation = "none";
-        void main.offsetWidth; // force reflow
-        main.style.animation = "awrel-fade-in 0.25s ease-out";
+        void main.offsetWidth;
+        main.style.animation = "awrel-fade-in 0.14s cubic-bezier(0.22, 1, 0.36, 1)";
     });
 
     // ─────────────────────────────────────────────────────────────────────────
     // BUTTON SUBMIT LOADING (opt-in via data-awrel-button-submit-loading)
-    // Show a spinner inside action buttons while a Livewire request runs.
     // ─────────────────────────────────────────────────────────────────────────
     if (document.documentElement.dataset.awrelButtonSubmitLoading !== undefined) {
+        const BUTTON_STALE_TIMEOUT_MS = 15000;
         const loadingButtons = new WeakSet();
 
         function createSpinner() {
-            const s = document.createElement("span");
-            s.className = "awrel-btn-spinner";
-            s.style.cssText =
-                "display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:awrel-spin .6s linear;vertical-align:middle;margin-right:.3em;";
-            return s;
+            const spinner = document.createElement("span");
+            spinner.className = "awrel-btn-spinner";
+            spinner.setAttribute("aria-hidden", "true");
+            return spinner;
         }
 
         function captureButton(btn) {
-            if (loadingButtons.has(btn)) return;
+            if (loadingButtons.has(btn) || btn.disabled) return;
             loadingButtons.add(btn);
-            btn.dataset.awrelOrigHtml = btn.innerHTML;
+            btn.dataset.awrelLoadingAt = String(Date.now());
             btn.disabled = true;
             btn.classList.add("fi-disabled");
-            const spinner = createSpinner();
-            btn.prepend(spinner);
+            btn.prepend(createSpinner());
         }
 
         function restoreButton(btn) {
@@ -478,62 +405,44 @@
             loadingButtons.delete(btn);
             btn.disabled = false;
             btn.classList.remove("fi-disabled");
-            if (btn.dataset.awrelOrigHtml !== undefined) {
-                btn.innerHTML = btn.dataset.awrelOrigHtml;
-                delete btn.dataset.awrelOrigHtml;
-            }
+            delete btn.dataset.awrelLoadingAt;
+            btn.querySelectorAll(":scope > .awrel-btn-spinner").forEach((s) => s.remove());
         }
 
-        // 1. Capture on click — wire:click on buttons or anchors
-        document.addEventListener("click", function (e) {
-            const trigger = e.target.closest("[wire\\:click]");
+        document.addEventListener("click", (e) => {
+            const trigger = e.target.closest?.("[wire\\:click]");
             if (!trigger) return;
             const btn = trigger.closest("button, [role='button']");
-            if (!btn) return;
+            if (!btn || btn.classList.contains("awrel-preset-btn")) return;
             captureButton(btn);
         });
 
-        // 2. Capture on submit — button[type=submit] inside wire:submit forms
-        document.addEventListener("submit", function (e) {
+        document.addEventListener("submit", (e) => {
             const form = e.target;
-            if (!form.hasAttribute("wire:submit")) return;
+            if (!form || !form.hasAttribute?.("wire:submit")) return;
             const btn = form.querySelector("button[type='submit']");
-            if (!btn) return;
-            captureButton(btn);
+            if (btn) captureButton(btn);
         });
 
-        // 3. Restore on Livewire request completion.
-        document.addEventListener("livewire:init", function () {
-            if (typeof Livewire === "undefined") return;
+        onLivewireReady(() => {
             Livewire.hook("request", ({ succeed, fail }) => {
-                const restoreAll = function () {
-                    document.querySelectorAll("button.fi-disabled").forEach(function (b) {
-                        if (!b.dataset.awrelOrigHtml) return;
-                        // If Livewire already re-rendered the button, its
-                        // innerHTML now differs from our saved HTML — skip restore.
-                        if (b.innerHTML !== b.innerHTML) return; // sanity
-                        restoreButton(b);
-                    });
+                const restoreAll = () => {
+                    document.querySelectorAll("button[data-awrel-loading-at]").forEach(restoreButton);
                 };
                 succeed(restoreAll);
                 fail(restoreAll);
             });
         });
 
-        // 4. Safety timeout — in case Livewire hooks aren't registered yet,
-        // auto-restore after 15 s.
-        document.addEventListener("click", function (e) {
-            // Using a capture-phase delegate won't work here; instead we
-            // schedule a single periodic cleanup.
-        });
-        // Stale-button guard runs every 2 s.
-        setInterval(function () {
-            document.querySelectorAll("button.fi-disabled").forEach(function (b) {
-                if (!b.dataset.awrelOrigHtml) return;
-                // If it's been disabled suspiciously long, restore.
-                restoreButton(b);
+        setInterval(() => {
+            const now = Date.now();
+            document.querySelectorAll("button[data-awrel-loading-at]").forEach((btn) => {
+                const startedAt = Number(btn.dataset.awrelLoadingAt || 0);
+                if (now - startedAt >= BUTTON_STALE_TIMEOUT_MS) {
+                    restoreButton(btn);
+                }
             });
-        }, 2000);
+        }, 3000);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -542,39 +451,228 @@
     if (document.documentElement.dataset.awrelUnsavedChangesGuard !== undefined) {
         let formDirty = false;
 
-        function markDirty() { formDirty = true; }
-        function markClean() { formDirty = false; }
+        function isTrackableInput(target) {
+            if (!target || !target.closest) return false;
+            const form = target.closest("form");
+            if (!form || form.hasAttribute("data-awrel-ignore-dirty")) return false;
+            if (target.type === "search") return false;
+            if (target.closest(".fi-ta-search-field, .fi-global-search-field, .fi-ta-filters")) {
+                return false;
+            }
+            return true;
+        }
 
-        document.addEventListener("change", markDirty);
-        document.addEventListener("input", markDirty);
-        document.addEventListener("livewire:navigated", markClean);
+        document.addEventListener("input", (e) => {
+            if (isTrackableInput(e.target)) formDirty = true;
+        });
 
-        document.addEventListener("livewire:navigating", function (e) {
+        document.addEventListener("change", (e) => {
+            if (isTrackableInput(e.target)) formDirty = true;
+        });
+
+        document.addEventListener("submit", () => {
+            formDirty = false;
+        });
+
+        document.addEventListener("livewire:navigated", () => {
+            formDirty = false;
+        });
+
+        document.addEventListener("livewire:navigating", (e) => {
             if (!formDirty) return;
-            if (!confirm("You have unsaved changes. Leave anyway?")) {
+            if (!window.confirm("You have unsaved changes. Leave anyway?")) {
                 e.preventDefault();
+            } else {
+                formDirty = false;
             }
         });
 
-        window.addEventListener("beforeunload", function (e) {
+        window.addEventListener("beforeunload", (e) => {
             if (!formDirty) return;
             e.preventDefault();
             e.returnValue = "";
         });
 
-        document.addEventListener("livewire:init", function () {
-            if (typeof Livewire === "undefined") return;
+        onLivewireReady(() => {
             Livewire.hook("request", ({ succeed }) => {
-                succeed(function () { markClean(); });
+                succeed(() => {
+                    formDirty = false;
+                });
             });
         });
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // DOM-DEPENDENT FEATURES (need a parsed body)
+    // ZEN FOCUS MODE (opt-in via data-awrel-zen-mode, Alt+Shift+Z)
     // ─────────────────────────────────────────────────────────────────────────
-    whenReady(function () {
-        // ── AUTOMATIC TABLE SKELETON LOADER (always-on) ───────────────────────
+    function isZenModeFeatureEnabled() {
+        return document.documentElement.dataset.awrelZenMode !== undefined;
+    }
+
+    let zenPill = null;
+
+    function ensureZenPill() {
+        if (zenPill && zenPill.isConnected) return zenPill;
+        zenPill = document.createElement("button");
+        zenPill.type = "button";
+        zenPill.className = "awrel-zen-pill";
+        zenPill.innerHTML =
+            '<span class="awrel-zen-dot"></span><span>Zen Mode</span><kbd>Esc</kbd>';
+        zenPill.title = "Exit Zen Mode (Esc or Alt+Shift+Z)";
+        zenPill.addEventListener("click", () => setZenMode(false));
+        document.body.appendChild(zenPill);
+        return zenPill;
+    }
+
+    function setZenMode(enabled) {
+        if (!isZenModeFeatureEnabled()) return;
+        const root = document.documentElement;
+        root.classList.toggle("awrel-zen-mode", enabled);
+        try {
+            sessionStorage.setItem("awrel_zen_mode", enabled ? "1" : "0");
+        } catch {
+            // Ignore storage restrictions.
+        }
+        if (enabled) {
+            ensureZenPill();
+        }
+    }
+
+    function toggleZenMode() {
+        setZenMode(!document.documentElement.classList.contains("awrel-zen-mode"));
+    }
+
+    function toggleDarkMode() {
+        const html = document.documentElement;
+        const isDark = html.classList.contains("dark");
+        const nextTheme = isDark ? "light" : "dark";
+        html.classList.toggle("dark", !isDark);
+        try {
+            localStorage.setItem("theme", nextTheme);
+        } catch {
+            // Ignore storage restrictions.
+        }
+        window.dispatchEvent(new CustomEvent("theme-changed", { detail: nextTheme }));
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // KEYBOARD SHORTCUTS OVERLAY (opt-in via data-awrel-keyboard-shortcuts)
+    // ─────────────────────────────────────────────────────────────────────────
+    let shortcutsDialog = null;
+
+    function ensureShortcutsDialog() {
+        if (shortcutsDialog && shortcutsDialog.isConnected) return shortcutsDialog;
+
+        const dialog = document.createElement("dialog");
+        dialog.className = "awrel-shortcuts-dialog";
+        dialog.setAttribute("aria-label", "Keyboard Shortcuts");
+        dialog.innerHTML = `
+            <div class="awrel-shortcuts-header">
+                <h3>Keyboard Shortcuts</h3>
+                <button type="button" class="awrel-shortcuts-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="awrel-shortcuts-list">
+                <div class="awrel-shortcut-row">
+                    <span>Quick Command Palette</span>
+                    <span class="awrel-shortcut-keys"><kbd>Ctrl / ⌘</kbd><kbd>J</kbd></span>
+                </div>
+                <div class="awrel-shortcut-row">
+                    <span>Open Keyboard Shortcuts</span>
+                    <span class="awrel-shortcut-keys"><kbd>?</kbd></span>
+                </div>
+                <div class="awrel-shortcut-row">
+                    <span>Toggle Zen Focus Mode</span>
+                    <span class="awrel-shortcut-keys"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Z</kbd></span>
+                </div>
+                <div class="awrel-shortcut-row">
+                    <span>Toggle Dark / Light Mode</span>
+                    <span class="awrel-shortcut-keys"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>D</kbd></span>
+                </div>
+                <div class="awrel-shortcut-row">
+                    <span>Save Current Form</span>
+                    <span class="awrel-shortcut-keys"><kbd>Ctrl / ⌘</kbd><kbd>S</kbd></span>
+                </div>
+                <div class="awrel-shortcut-row">
+                    <span>Global Search</span>
+                    <span class="awrel-shortcut-keys"><kbd>Ctrl / ⌘</kbd><kbd>K</kbd></span>
+                </div>
+                <div class="awrel-shortcut-row">
+                    <span>Exit Zen Mode / Close Dialog</span>
+                    <span class="awrel-shortcut-keys"><kbd>Esc</kbd></span>
+                </div>
+            </div>
+        `;
+
+        dialog.querySelector(".awrel-shortcuts-close").addEventListener("click", () => dialog.close());
+        dialog.addEventListener("click", (e) => {
+            if (e.target === dialog) dialog.close();
+        });
+
+        document.body.appendChild(dialog);
+        shortcutsDialog = dialog;
+        return dialog;
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.altKey && e.shiftKey && e.key.toLowerCase() === "z" && isZenModeFeatureEnabled()) {
+            e.preventDefault();
+            toggleZenMode();
+            return;
+        }
+
+        if (e.altKey && e.shiftKey && e.key.toLowerCase() === "d") {
+            e.preventDefault();
+            toggleDarkMode();
+            return;
+        }
+
+        if (e.key === "Escape" && document.documentElement.classList.contains("awrel-zen-mode")) {
+            setZenMode(false);
+            return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
+            if (document.documentElement.dataset.awrelCommandPalette !== undefined) {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent("awrel-toggle-cmd"));
+                return;
+            }
+        }
+
+        if (
+            e.key === "?" &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            !isEditableTarget(e.target) &&
+            document.documentElement.dataset.awrelKeyboardShortcuts !== undefined
+        ) {
+            e.preventDefault();
+            const dialog = ensureShortcutsDialog();
+            if (dialog.open) {
+                dialog.close();
+            } else {
+                dialog.showModal();
+            }
+        }
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // DOM-DEPENDENT FEATURES
+    // ─────────────────────────────────────────────────────────────────────────
+    whenReady(() => {
+        // Restore Zen Mode across wire:navigate if active in session
+        if (isZenModeFeatureEnabled()) {
+            try {
+                if (sessionStorage.getItem("awrel_zen_mode") === "1") {
+                    setZenMode(true);
+                }
+            } catch {
+                // Ignore storage restrictions.
+            }
+        }
+
+        // ── AUTOMATIC TABLE SKELETON LOADER ──
         function createSkeletonCell(widthPercent) {
             const cell = document.createElement("div");
             cell.className = "awrel-skeleton-cell";
@@ -591,9 +689,7 @@
 
             const header = document.createElement("div");
             header.className = "awrel-table-skeleton-header";
-            [22, 18, 16, 20, 14, 10].forEach(function (w) {
-                header.appendChild(createSkeletonCell(w));
-            });
+            [22, 18, 16, 20, 14, 10].forEach((w) => header.appendChild(createSkeletonCell(w)));
             wrapper.appendChild(header);
 
             [
@@ -603,14 +699,10 @@
                 [28, 32, 20, 26, 18, 10],
                 [36, 22, 28, 20, 14, 12],
                 [30, 26, 34, 18, 16, 10],
-                [40, 18, 24, 22, 14, 12],
-                [34, 30, 20, 24, 12, 14],
-            ].forEach(function (widths) {
+            ].forEach((widths) => {
                 const row = document.createElement("div");
                 row.className = "awrel-table-skeleton-row";
-                widths.forEach(function (w) {
-                    row.appendChild(createSkeletonCell(w));
-                });
+                widths.forEach((w) => row.appendChild(createSkeletonCell(w)));
                 wrapper.appendChild(row);
             });
 
@@ -623,79 +715,23 @@
             container.appendChild(createTableSkeleton());
         }
 
-        const skeletonObserver = new MutationObserver(function (mutations) {
-            mutations.forEach(function (mutation) {
-                mutation.addedNodes.forEach(function (node) {
-                    if (node.nodeType === 1 && node.matches) {
-                        if (node.matches(".fi-ta-table-loading-ctn")) {
-                            injectTableSkeleton(node);
-                        }
-                        if (node.querySelectorAll) {
-                            node.querySelectorAll(
-                                ".fi-ta-table-loading-ctn",
-                            ).forEach(function (el) {
-                                injectTableSkeleton(el);
-                            });
-                        }
-                    }
-                });
-            });
-        });
-
-        skeletonObserver.observe(document.documentElement, {
-            childList: true,
-            subtree: true,
-        });
-
-        document
-            .querySelectorAll(".fi-ta-table-loading-ctn")
-            .forEach(function (el) {
-                injectTableSkeleton(el);
-            });
-
-        // ── STATS OVERVIEW SKELETON LOADER (always-on) ───────────────────────
+        // ── STATS OVERVIEW SKELETON LOADER ──
         function createStatsSkeleton(columnCount) {
             const skeleton = document.createElement("div");
             skeleton.className = "awrel-stats-skeleton";
-
             const cols = Math.min(columnCount || 4, 6);
-            skeleton.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+            skeleton.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
 
             for (let i = 0; i < cols; i++) {
                 const card = document.createElement("div");
                 card.className = "awrel-skeleton-card";
-
-                const icon = document.createElement("div");
-                icon.className = "awrel-skeleton-card-icon";
-                card.appendChild(icon);
-
-                const value = document.createElement("div");
-                value.className = "awrel-skeleton-card-value";
-                card.appendChild(value);
-
-                const label = document.createElement("div");
-                label.className = "awrel-skeleton-card-label";
-                card.appendChild(label);
-
+                card.innerHTML =
+                    '<div class="awrel-skeleton-card-icon"></div>' +
+                    '<div class="awrel-skeleton-card-value"></div>' +
+                    '<div class="awrel-skeleton-card-label"></div>';
                 skeleton.appendChild(card);
             }
             return skeleton;
-        }
-
-        function watchForRealStats(container) {
-            const realStatsObserver = new MutationObserver(function () {
-                if (container.querySelector(".fi-wi-stats-overview-stat")) {
-                    const skeleton = container.querySelector(
-                        ".awrel-stats-skeleton",
-                    );
-                    if (skeleton) skeleton.remove();
-                    realStatsObserver.disconnect();
-                }
-            });
-            realStatsObserver.observe(container, {
-                childList: true,
-                subtree: true,
-            });
         }
 
         function injectStatsSkeleton(container) {
@@ -704,128 +740,1118 @@
 
             let columnCount = 4;
             try {
-                const computedStyle = getComputedStyle(container);
-                const gridTemplate = computedStyle.gridTemplateColumns;
+                const gridTemplate = getComputedStyle(container).gridTemplateColumns;
                 if (gridTemplate) {
                     const parts = gridTemplate.split(/\s+/);
                     if (parts.length > 0 && parts.length <= 6) {
                         columnCount = parts.length;
                     }
                 }
-            } catch (e) {
-                /* ignore */
+            } catch {
+                // Use default 4 columns.
             }
 
             container.appendChild(createStatsSkeleton(columnCount));
-            watchForRealStats(container);
+
+            const realStatsObserver = new MutationObserver(() => {
+                if (container.querySelector(".fi-wi-stats-overview-stat")) {
+                    container.querySelector(".awrel-stats-skeleton")?.remove();
+                    realStatsObserver.disconnect();
+                }
+            });
+            realStatsObserver.observe(container, { childList: true, subtree: true });
         }
 
-        const statsObserver = new MutationObserver(function (mutations) {
-            mutations.forEach(function (mutation) {
-                mutation.addedNodes.forEach(function (node) {
-                    if (node.nodeType === 1 && node.matches) {
-                        if (node.matches(".fi-wi-stats-overview")) {
-                            injectStatsSkeleton(node);
-                        }
-                        if (node.querySelectorAll) {
-                            node.querySelectorAll(".fi-wi-stats-overview").forEach(
-                                function (el) {
-                                    injectStatsSkeleton(el);
-                                },
-                            );
+        // ── IMAGE SKELETON ──
+        function setupImageSkeleton(img) {
+            if (
+                img.classList.contains("awrel-img-skeleton") ||
+                !img.closest(".fi-ta-cell, .fi-wi-stats-overview-stat")
+            ) {
+                return;
+            }
+            if (img.complete && img.naturalWidth > 0) return;
+
+            img.classList.add("awrel-img-skeleton");
+            const clear = () => img.classList.remove("awrel-img-skeleton");
+            img.addEventListener("load", clear, { once: true });
+            img.addEventListener("error", clear, { once: true });
+        }
+
+        // ── TOAST COUNTDOWN ──
+        const toastCountdownEnabled =
+            document.documentElement.dataset.awrelToastCountdown !== undefined;
+
+        function attachToastBar(notification) {
+            if (!toastCountdownEnabled) return;
+            if (notification.querySelector(".awrel-toast-bar")) return;
+            const bar = document.createElement("div");
+            bar.className = "awrel-toast-bar";
+            notification.appendChild(bar);
+        }
+
+        // Clean up any legacy autosave label left over from older cached builds
+        document.querySelectorAll(".awrel-autosave-label").forEach((el) => el.remove());
+
+        // Unified MutationObserver for skeletons & toasts (skips leaf nodes without children)
+        const domObserver = new MutationObserver((mutations) => {
+            for (const mutation of mutations) {
+                if (mutation.addedNodes.length === 0) continue;
+
+                for (const node of mutation.addedNodes) {
+                    if (node.nodeType !== 1) continue;
+
+                    const hasChildren = node.childElementCount > 0;
+
+                    if (node.matches(".fi-ta-table-loading-ctn")) {
+                        injectTableSkeleton(node);
+                    } else if (hasChildren) {
+                        node.querySelectorAll(".fi-ta-table-loading-ctn").forEach(injectTableSkeleton);
+                    }
+
+                    if (document.documentElement.dataset.awrelStickyActions !== undefined) {
+                        if (node.matches(".fi-ta-table")) {
+                            initDragScroll(node);
+                        } else if (hasChildren) {
+                            node.querySelectorAll(".fi-ta-table").forEach(initDragScroll);
                         }
                     }
-                });
-            });
+
+                    if (node.matches(".fi-wi-stats-overview")) {
+                        injectStatsSkeleton(node);
+                    } else if (hasChildren) {
+                        node.querySelectorAll(".fi-wi-stats-overview").forEach(injectStatsSkeleton);
+                    }
+
+                    if (node.tagName === "IMG") {
+                        setupImageSkeleton(node);
+                    } else if (hasChildren) {
+                        node.querySelectorAll("img").forEach(setupImageSkeleton);
+                    }
+
+                    if (toastCountdownEnabled) {
+                        if (node.matches(".fi-notification")) {
+                            attachToastBar(node);
+                        } else if (hasChildren) {
+                            node.querySelectorAll(".fi-notification").forEach(attachToastBar);
+                        }
+                    }
+                }
+            }
         });
 
-        statsObserver.observe(document.documentElement, {
+        domObserver.observe(document.documentElement, {
             childList: true,
             subtree: true,
         });
 
-        document.querySelectorAll(".fi-wi-stats-overview").forEach(function (el) {
-            injectStatsSkeleton(el);
-        });
+        // Initial scan
+        document.querySelectorAll(".fi-ta-table-loading-ctn").forEach(injectTableSkeleton);
+        document.querySelectorAll(".fi-wi-stats-overview").forEach(injectStatsSkeleton);
+        document.querySelectorAll("img").forEach(setupImageSkeleton);
+        if (toastCountdownEnabled) {
+            document.querySelectorAll(".fi-notification").forEach(attachToastBar);
+        }
 
-        // ── STICKY TABLE ACTIONS DRAG SCROLL (opt-in) ───────────────────────
+        // ── STICKY TABLE ACTIONS & SAFE DRAG-TO-SCROLL ──
         function initDragScroll(table) {
             if (table.dataset.dragInitialized) return;
             table.dataset.dragInitialized = "true";
 
+            const scroller = table.closest(".fi-ta-content-ctn") || table;
             let isDown = false;
-            let startX;
-            let scrollLeft;
+            let startX = 0;
+            let scrollLeft = 0;
 
-            table.addEventListener("mousedown", function (e) {
+            scroller.addEventListener("mousedown", (e) => {
+                if (e.button !== 0) return;
+                if (e.target.closest("a, button, input, select, textarea, label, [role='button']")) {
+                    return;
+                }
                 isDown = true;
-                startX = e.pageX - table.offsetLeft;
-                scrollLeft = table.scrollLeft;
+                startX = e.pageX - scroller.offsetLeft;
+                scrollLeft = scroller.scrollLeft;
+                scroller.style.cursor = "grabbing";
             });
 
-            table.addEventListener("mouseleave", function () {
+            const stopDrag = () => {
+                if (!isDown) return;
                 isDown = false;
-            });
+                scroller.style.cursor = "";
+            };
 
-            table.addEventListener("mouseup", function () {
-                isDown = false;
-            });
+            scroller.addEventListener("mouseleave", stopDrag);
+            window.addEventListener("mouseup", stopDrag);
 
-            table.addEventListener("mousemove", function (e) {
+            scroller.addEventListener("mousemove", (e) => {
                 if (!isDown) return;
                 e.preventDefault();
-                const x = e.pageX - table.offsetLeft;
-                const walk = (x - startX) * 1.5;
-                table.scrollLeft = scrollLeft - walk;
+                const x = e.pageX - scroller.offsetLeft;
+                scroller.scrollLeft = scrollLeft - (x - startX) * 1.4;
             });
-
-            table.style.cursor = "grab";
-        }
-
-        function enableDragScrolling() {
-            document.querySelectorAll(".fi-ta-table").forEach(initDragScroll);
         }
 
         function applyStickyActions() {
-            if (
-                document.documentElement.dataset.awrelStickyActions !==
-                undefined
-            ) {
-                document.body.classList.add("awrel-sticky-actions");
-                enableDragScrolling();
+            const enabled = document.documentElement.dataset.awrelStickyActions !== undefined;
+            document.body.classList.toggle("awrel-sticky-actions", enabled);
+            if (enabled) {
+                document.querySelectorAll(".fi-ta-table").forEach(initDragScroll);
             }
         }
 
-        if (
-            document.documentElement.dataset.awrelStickyActions !== undefined
-        ) {
-            applyStickyActions();
-            document.addEventListener("livewire:navigated", applyStickyActions);
+        applyStickyActions();
+        document.addEventListener("livewire:navigated", applyStickyActions);
+
+        // ── OFFLINE / BACK ONLINE BANNER ──
+        if (document.documentElement.dataset.awrelOfflineBanner !== undefined) {
+            let banner = null;
+            let onlineTimer = null;
+
+            function ensureBanner() {
+                if (banner && banner.isConnected) return banner;
+                banner = document.createElement("div");
+                banner.className = "awrel-offline-banner";
+                banner.setAttribute("role", "status");
+                banner.setAttribute("aria-live", "polite");
+                document.body.appendChild(banner);
+                return banner;
+            }
+
+            function showOffline() {
+                if (onlineTimer) clearTimeout(onlineTimer);
+                const el = ensureBanner();
+                el.classList.remove("is-online");
+                el.textContent = "You are offline — changes may not be saved.";
+                requestAnimationFrame(() => el.classList.add("is-visible"));
+            }
+
+            function showBackOnline() {
+                if (!banner) return;
+                banner.classList.add("is-online");
+                banner.textContent = "Back online — connection restored.";
+                banner.classList.add("is-visible");
+                if (onlineTimer) clearTimeout(onlineTimer);
+                onlineTimer = setTimeout(() => {
+                    banner.classList.remove("is-visible");
+                }, 3000);
+            }
+
+            window.addEventListener("offline", showOffline);
+            window.addEventListener("online", showBackOnline);
+            if (!navigator.onLine) showOffline();
+        }
+
+        // ── SCROLL-TO-TOP BUTTON WITH CIRCULAR PROGRESS RING ──
+        if (document.documentElement.dataset.awrelScrollToTop !== undefined) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "awrel-scroll-top";
+            btn.setAttribute("aria-label", "Scroll to top");
+            btn.innerHTML = `
+                <svg class="awrel-scroll-ring" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+                    <circle class="awrel-scroll-ring-track" cx="20" cy="20" r="18" />
+                    <circle class="awrel-scroll-ring-fill" cx="20" cy="20" r="18" />
+                </svg>
+                <svg class="awrel-scroll-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd"/>
+                </svg>
+            `;
+            document.body.appendChild(btn);
+
+            const ringFill = btn.querySelector(".awrel-scroll-ring-fill");
+            const circumference = 2 * Math.PI * 18;
+            ringFill.style.strokeDasharray = String(circumference);
+            ringFill.style.strokeDashoffset = String(circumference);
+
+            let ticking = false;
+            function updateScrollProgress() {
+                ticking = false;
+                const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+                const docHeight =
+                    document.documentElement.scrollHeight - document.documentElement.clientHeight;
+                const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollTop / docHeight)) : 0;
+
+                btn.classList.toggle("is-visible", scrollTop > 260);
+                ringFill.style.strokeDashoffset = String(circumference * (1 - ratio));
+            }
+
+            window.addEventListener(
+                "scroll",
+                () => {
+                    if (!ticking) {
+                        ticking = true;
+                        requestAnimationFrame(updateScrollProgress);
+                    }
+                },
+                { passive: true },
+            );
+
+            btn.addEventListener("click", () => {
+                window.scrollTo({
+                    top: 0,
+                    behavior: prefersReducedMotion() ? "auto" : "smooth",
+                });
+            });
+        }
+
+        document.addEventListener("click", (e) => {
+            if (e.target.closest?.("[data-awrel-toggle-theme]")) {
+                toggleDarkMode();
+                return;
+            }
+            if (e.target.closest?.("[data-awrel-toggle-zen]")) {
+                toggleZenMode();
+                return;
+            }
+            if (e.target.closest?.("[data-awrel-open-cmd]")) {
+                window.dispatchEvent(new CustomEvent("awrel-toggle-cmd"));
+                return;
+            }
+            if (e.target.closest?.("[data-awrel-toggle-pin]")) {
+                window.dispatchEvent(new CustomEvent("awrel-toggle-pin-current"));
+                return;
+            }
+        });
+
+        // ── PINNED FAVORITES & RECENT PAGES HISTORY ──
+        function readStorageList(key) {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function writeStorageList(key, items) {
+            try {
+                localStorage.setItem(key, JSON.stringify(items));
+            } catch {
+                // Ignore storage restrictions.
+            }
+        }
+
+        function getCurrentPageMeta() {
+            const heading =
+                document.querySelector(".fi-header-heading")?.textContent?.trim() ||
+                document.title.split(" - ")[0]?.trim() ||
+                window.location.pathname;
+            return {
+                title: heading,
+                path: window.location.pathname,
+                url: window.location.pathname + window.location.search,
+            };
+        }
+
+        function navigateSpa(url) {
+            if (typeof Livewire !== "undefined" && typeof Livewire.navigate === "function") {
+                Livewire.navigate(url);
+            } else {
+                window.location.href = url;
+            }
+        }
+
+        function recordRecentPage() {
+            const meta = getCurrentPageMeta();
+            if (!meta.path || meta.path === "/") return;
+            const list = readStorageList("awrel_recent_pages").filter((p) => p.path !== meta.path);
+            list.unshift(meta);
+            writeStorageList("awrel_recent_pages", list.slice(0, 6));
+        }
+
+        function syncPinButtonState() {
+            const pinBtn = document.querySelector("[data-awrel-toggle-pin]");
+            if (!pinBtn) return;
+            const pinned = readStorageList("awrel_pinned_pages");
+            const isPinned = pinned.some((p) => p.path === window.location.pathname);
+            pinBtn.classList.toggle("is-pinned", isPinned);
+            pinBtn.title = isPinned ? "Remove from Pinned Favorites" : "Pin Current Page to Favorites";
+        }
+
+        function togglePinCurrentPage() {
+            const meta = getCurrentPageMeta();
+            const pinned = readStorageList("awrel_pinned_pages");
+            const exists = pinned.some((p) => p.path === meta.path);
+            const next = exists
+                ? pinned.filter((p) => p.path !== meta.path)
+                : [meta, ...pinned].slice(0, 12);
+            writeStorageList("awrel_pinned_pages", next);
+            syncPinButtonState();
+        }
+
+        if (document.documentElement.dataset.awrelPinnedFavorites !== undefined) {
+            recordRecentPage();
+            syncPinButtonState();
+            document.addEventListener("livewire:navigated", () => {
+                recordRecentPage();
+                syncPinButtonState();
+            });
+            window.addEventListener("awrel-toggle-pin-current", togglePinCurrentPage);
+        }
+
+        // ── SAVED TABLE VIEWS BAR (Filter Sets on every Filament Table) ──
+        if (document.documentElement.dataset.awrelSavedTableViews !== undefined) {
+            async function mountTableViewsBar() {
+                const tableCtn = document.querySelector(".fi-ta-ctn");
+                const apiUrl = document.documentElement.dataset.awrelTableViewsUrl;
+                if (!tableCtn || !apiUrl) return;
+                if (tableCtn.previousElementSibling?.classList.contains("awrel-views-bar")) return;
+
+                const path = window.location.pathname;
+                const currentQuery = window.location.search || "";
+
+                const bar = document.createElement("div");
+                bar.className = "awrel-views-bar";
+                bar.innerHTML = '<span class="awrel-views-label">Views</span><div class="awrel-views-pills"></div><div class="awrel-views-actions"></div>';
+                tableCtn.parentNode.insertBefore(bar, tableCtn);
+
+                const pillsEl = bar.querySelector(".awrel-views-pills");
+                const actionsEl = bar.querySelector(".awrel-views-actions");
+
+                async function loadAndRender() {
+                    let views = [];
+                    try {
+                        const res = await fetch(`${apiUrl}?path=${encodeURIComponent(path)}`, {
+                            headers: { Accept: "application/json" },
+                            credentials: "same-origin",
+                        });
+                        if (res.ok) {
+                            const json = await res.json();
+                            views = Array.isArray(json.views) ? json.views : [];
+                        }
+                    } catch {
+                        // Ignore fetch errors.
+                    }
+
+                    const activeQuery = window.location.search || "";
+                    const isAllActive = activeQuery === "" || !views.some((v) => (v.query_string || "") === activeQuery);
+
+                    pillsEl.innerHTML = "";
+
+                    const allBtn = document.createElement("button");
+                    allBtn.type = "button";
+                    allBtn.className = `awrel-view-pill ${isAllActive && activeQuery === "" ? "is-active" : ""}`;
+                    allBtn.textContent = "All Records";
+                    allBtn.addEventListener("click", () => navigateSpa(path));
+                    pillsEl.appendChild(allBtn);
+
+                    views.forEach((view) => {
+                        const qs = view.query_string || "";
+                        const isMatch = qs !== "" && activeQuery === qs;
+                        const pill = document.createElement("div");
+                        pill.className = `awrel-view-pill ${isMatch ? "is-active" : ""}`;
+
+                        const linkBtn = document.createElement("button");
+                        linkBtn.type = "button";
+                        linkBtn.className = "awrel-view-pill-name";
+                        linkBtn.textContent = view.name;
+                        linkBtn.addEventListener("click", () => navigateSpa(path + qs));
+
+                        const delBtn = document.createElement("button");
+                        delBtn.type = "button";
+                        delBtn.className = "awrel-view-pill-del";
+                        delBtn.setAttribute("aria-label", `Delete view ${view.name}`);
+                        delBtn.textContent = "×";
+                        delBtn.addEventListener("click", async (e) => {
+                            e.stopPropagation();
+                            try {
+                                await fetch(`${apiUrl}/${view.id}`, {
+                                    method: "DELETE",
+                                    headers: {
+                                        Accept: "application/json",
+                                        "X-CSRF-TOKEN": getCsrfToken(),
+                                    },
+                                    credentials: "same-origin",
+                                });
+                                loadAndRender();
+                            } catch {}
+                        });
+
+                        pill.appendChild(linkBtn);
+                        pill.appendChild(delBtn);
+                        pillsEl.appendChild(pill);
+                    });
+                }
+
+                function renderSaveTrigger() {
+                    actionsEl.innerHTML = "";
+                    const saveBtn = document.createElement("button");
+                    saveBtn.type = "button";
+                    saveBtn.className = "awrel-view-save-btn";
+                    saveBtn.textContent = "+ Save View";
+                    saveBtn.addEventListener("click", () => {
+                        actionsEl.innerHTML = "";
+                        const form = document.createElement("form");
+                        form.className = "awrel-view-save-form";
+                        form.setAttribute("data-awrel-ignore-dirty", "");
+                        form.innerHTML =
+                            '<input type="text" class="awrel-view-name-input" placeholder="View name..." maxlength="80" required />' +
+                            '<button type="submit" class="awrel-view-confirm-btn">Save</button>' +
+                            '<button type="button" class="awrel-view-cancel-btn">Cancel</button>';
+
+                        const input = form.querySelector(".awrel-view-name-input");
+                        form.querySelector(".awrel-view-cancel-btn").addEventListener("click", renderSaveTrigger);
+
+                        form.addEventListener("submit", async (e) => {
+                            e.preventDefault();
+                            const name = input.value.trim();
+                            if (!name) return;
+                            try {
+                                const res = await fetch(apiUrl, {
+                                    method: "POST",
+                                    headers: {
+                                        "Content-Type": "application/json",
+                                        Accept: "application/json",
+                                        "X-CSRF-TOKEN": getCsrfToken(),
+                                    },
+                                    credentials: "same-origin",
+                                    body: JSON.stringify({
+                                        resource_path: path,
+                                        name,
+                                        query_string: window.location.search || currentQuery,
+                                    }),
+                                });
+                                if (res.ok) {
+                                    renderSaveTrigger();
+                                    loadAndRender();
+                                }
+                            } catch {}
+                        });
+
+                        actionsEl.appendChild(form);
+                        input.focus();
+                    });
+                    actionsEl.appendChild(saveBtn);
+                }
+
+                renderSaveTrigger();
+                loadAndRender();
+            }
+
+            mountTableViewsBar();
+            document.addEventListener("livewire:navigated", () => {
+                setTimeout(mountTableViewsBar, 50);
+            });
+        }
+
+        // ── COLOR SHADE GENERATOR (for client-side live customizer) ──
+        function hexToRgbParts(hex) {
+            const clean = String(hex || "").replace("#", "").trim();
+            const full = clean.length === 3
+                ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+                : clean;
+            if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+            return [
+                parseInt(full.slice(0, 2), 16),
+                parseInt(full.slice(2, 4), 16),
+                parseInt(full.slice(4, 6), 16),
+            ];
+        }
+
+        function applyHexColorLive(hex) {
+            const rgb = hexToRgbParts(hex);
+            if (!rgb) return;
+            const [r, g, b] = rgb;
+            const stops = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+            const shades = {};
+            stops.forEach((shade) => {
+                let nr, ng, nb;
+                if (shade <= 500) {
+                    const t = 1 - shade / 500;
+                    nr = Math.round(r + (255 - r) * t * 0.92);
+                    ng = Math.round(g + (255 - g) * t * 0.92);
+                    nb = Math.round(b + (255 - b) * t * 0.92);
+                } else {
+                    const t = (shade - 500) / 520;
+                    nr = Math.round(r * (1 - t));
+                    ng = Math.round(g * (1 - t));
+                    nb = Math.round(b * (1 - t));
+                }
+                shades[shade] = `rgb(${nr} ${ng} ${nb})`;
+            });
+            applyColorShades(shades);
+        }
+
+        const QUICK_PRESETS = [
+            { key: "nextjs-minimal", label: "Next.js Minimal", color: "#18181b", font: "Geist", topbar: "minimal", card: "bordered", density: "compact", radius: "lg", sidebar: "left-bar" },
+            { key: "awrel-amber", label: "Awrel Amber", color: "#f59e0b", font: "Plus Jakarta Sans", topbar: "glass", card: "elevated", density: "comfortable", radius: "2xl", sidebar: "left-bar" },
+            { key: "midnight-indigo", label: "Midnight Indigo", color: "#6366f1", font: "Inter", topbar: "glass", card: "elevated", density: "comfortable", radius: "xl", sidebar: "left-bar" },
+            { key: "emerald-glass", label: "Emerald Glass", color: "#10b981", font: "Plus Jakarta Sans", topbar: "glass", card: "glass", density: "comfortable", radius: "2xl", sidebar: "soft-glow" },
+            { key: "rose-quartz", label: "Rose Quartz", color: "#f43f5e", font: "Instrument Sans", topbar: "minimal", card: "elevated", density: "spacious", radius: "xl", sidebar: "soft-glow" },
+            { key: "oceanic-cyan", label: "Oceanic Cyan", color: "#06b6d4", font: "Plus Jakarta Sans", topbar: "solid", card: "bordered", density: "comfortable", radius: "lg", sidebar: "pill" },
+        ];
+
+        const QUICK_SWATCHES = ["#18181b", "#6366f1", "#3b82f6", "#06b6d4", "#10b981", "#f59e0b", "#f43f5e", "#8b5cf6"];
+
+        // Clean up any old localStorage preview so DB is always single source of truth
+        try { localStorage.removeItem("awrel_user_preview"); } catch {}
+
+        let pendingServerPayload = {};
+        let saveDebounceTimer = null;
+        let statusHideTimer = null;
+
+        function setStudioStatus(text, stateClass = "") {
+            const badge = document.querySelector(".awrel-drawer-status");
+            if (!badge) return;
+            badge.textContent = text;
+            badge.className = `awrel-drawer-status is-visible ${stateClass}`.trim();
+            if (statusHideTimer) clearTimeout(statusHideTimer);
+            if (stateClass === "is-saved") {
+                statusHideTimer = setTimeout(() => badge.classList.remove("is-visible"), 2200);
+            }
+        }
+
+        function getCsrfToken() {
+            return (
+                document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") ||
+                document.documentElement.dataset.awrelCsrf ||
+                ""
+            );
+        }
+
+        function persistThemeToServer(dbPatch) {
+            const saveUrl = document.documentElement.dataset.awrelSaveUrl;
+            if (!saveUrl) return;
+
+            pendingServerPayload = { ...pendingServerPayload, ...dbPatch };
+            setStudioStatus("Saving...", "is-saving");
+
+            if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(async () => {
+                const payload = { ...pendingServerPayload };
+                pendingServerPayload = {};
+                try {
+                    const res = await fetch(saveUrl, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Accept": "application/json",
+                            "X-CSRF-TOKEN": getCsrfToken(),
+                        },
+                        credentials: "same-origin",
+                        body: JSON.stringify(payload),
+                    });
+                    if (res.ok) {
+                        setStudioStatus("Saved ✓", "is-saved");
+                        if (typeof Livewire !== "undefined" && typeof Livewire.dispatch === "function") {
+                            Livewire.dispatch("awrel-studio-saved");
+                        }
+                    } else {
+                        setStudioStatus("Save failed", "is-error");
+                    }
+                } catch {
+                    setStudioStatus("Offline", "is-error");
+                }
+            }, 250);
+        }
+
+        function applyAndSaveTheme(patch) {
+            const root = document.documentElement;
+            const dbPatch = {};
+
+            if (patch.color) {
+                applyHexColorLive(patch.color);
+                root.dataset.awrelPrimaryColor = patch.color;
+                dbPatch.primary_color = patch.color;
+            }
+            if (patch.font) {
+                ensureGoogleFontLoaded(patch.font);
+                const fontStack = `"${patch.font}", ui-sans-serif, system-ui, sans-serif`;
+                root.style.setProperty("--awrel-font-family", fontStack);
+                root.style.setProperty("--font-sans", fontStack);
+                root.style.setProperty("--font-family-sans", fontStack);
+                document.body.style.fontFamily = fontStack;
+                dbPatch.font_family = patch.font;
+            }
+            if (patch.radius && RADIUS_MAP[patch.radius]) {
+                root.style.setProperty("--awrel-border-radius", RADIUS_MAP[patch.radius]);
+                root.dataset.awrelRadius = patch.radius;
+                dbPatch.border_radius = patch.radius;
+            }
+            if (patch.density) {
+                root.dataset.awrelDensity = patch.density;
+                dbPatch.density = patch.density;
+            }
+            if (patch.topbar) {
+                root.dataset.awrelTopbarStyle = patch.topbar;
+                dbPatch.topbar_style = patch.topbar;
+            }
+            if (patch.card) {
+                root.dataset.awrelCardStyle = patch.card;
+                dbPatch.card_style = patch.card;
+            }
+            if (patch.sidebar) {
+                root.dataset.awrelSidebarActive = patch.sidebar;
+                dbPatch.sidebar_active_style = patch.sidebar;
+            }
+
+            if (Object.keys(dbPatch).length > 0) {
+                persistThemeToServer(dbPatch);
+            }
+
+            window.dispatchEvent(new CustomEvent("awrel-sync-drawer"));
+        }
+
+        // ── FLOATING LIVE THEME CUSTOMIZER DRAWER ──
+        if (document.documentElement.dataset.awrelFloatingCustomizer !== undefined) {
+            let drawerEl = null;
+            let backdropEl = null;
+            let triggerEl = null;
+
+            function syncDrawerActiveStates() {
+                if (!drawerEl) return;
+                const d = document.documentElement.dataset;
+                const isDark = document.documentElement.classList.contains("dark");
+                const activeColor = (d.awrelPrimaryColor || "#f59e0b").toLowerCase();
+
+                drawerEl.querySelectorAll("[data-awrel-mode]").forEach((b) => {
+                    b.classList.toggle("is-active", (b.dataset.awrelMode === "dark") === isDark);
+                });
+                drawerEl.querySelectorAll("[data-awrel-color]").forEach((b) => {
+                    b.classList.toggle("is-active", b.dataset.awrelColor.toLowerCase() === activeColor);
+                });
+                drawerEl.querySelectorAll("[data-awrel-preset]").forEach((b) => {
+                    const p = QUICK_PRESETS.find((x) => x.key === b.dataset.awrelPreset);
+                    const match = p && p.color.toLowerCase() === activeColor && p.topbar === d.awrelTopbarStyle;
+                    b.classList.toggle("is-active", Boolean(match));
+                });
+                drawerEl.querySelectorAll("[data-awrel-topbar]").forEach((b) => {
+                    b.classList.toggle("is-active", b.dataset.awrelTopbar === d.awrelTopbarStyle);
+                });
+                drawerEl.querySelectorAll("[data-awrel-card]").forEach((b) => {
+                    b.classList.toggle("is-active", b.dataset.awrelCard === d.awrelCardStyle);
+                });
+                drawerEl.querySelectorAll("[data-awrel-density]").forEach((b) => {
+                    b.classList.toggle("is-active", b.dataset.awrelDensity === d.awrelDensity);
+                });
+                drawerEl.querySelectorAll("[data-awrel-sidebar]").forEach((b) => {
+                    b.classList.toggle("is-active", b.dataset.awrelSidebar === d.awrelSidebarActive);
+                });
+                drawerEl.querySelectorAll("[data-awrel-radius]").forEach((b) => {
+                    b.classList.toggle("is-active", b.dataset.awrelRadius === d.awrelRadius);
+                });
+
+                const picker = drawerEl.querySelector(".awrel-custom-color-input");
+                if (picker && /^#[0-9a-f]{6}$/i.test(activeColor)) {
+                    picker.value = activeColor;
+                }
+            }
+
+            function ensureFloatingCustomizer() {
+                if (triggerEl && triggerEl.isConnected) {
+                    syncDrawerActiveStates();
+                    return;
+                }
+
+                triggerEl = document.createElement("button");
+                triggerEl.type = "button";
+                triggerEl.className = "awrel-customizer-fab";
+                triggerEl.title = "Awrel Theme Studio";
+                triggerEl.setAttribute("aria-label", "Open Awrel Theme Studio");
+                triggerEl.innerHTML =
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M3.5 2A1.5 1.5 0 002 3.5V15a3 3 0 106 0V3.5A1.5 1.5 0 006.5 2h-3zm11.753 6.99L9.5 14.743V6.257l1.51-1.51a1.5 1.5 0 012.122 0l2.121 2.121a1.5 1.5 0 010 2.122zM8.364 18H16.5a1.5 1.5 0 001.5-1.5v-3a1.5 1.5 0 00-1.5-1.5h-2.136l-6 6zM5 16a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" /></svg>';
+
+                backdropEl = document.createElement("div");
+                backdropEl.className = "awrel-drawer-backdrop";
+
+                drawerEl = document.createElement("aside");
+                drawerEl.className = "awrel-drawer";
+                drawerEl.setAttribute("aria-label", "Awrel Theme Studio");
+                drawerEl.innerHTML = `
+                    <div class="awrel-drawer-header">
+                        <div>
+                            <div class="awrel-drawer-title-row">
+                                <h3>Awrel Theme Studio</h3>
+                                <span class="awrel-drawer-status" aria-live="polite"></span>
+                            </div>
+                            <p>Changes save automatically</p>
+                        </div>
+                        <button type="button" class="awrel-drawer-close" aria-label="Close">&times;</button>
+                    </div>
+                    <div class="awrel-drawer-body">
+                        <div class="awrel-drawer-group">
+                            <label>Color Mode</label>
+                            <div class="awrel-seg-row">
+                                <button type="button" data-awrel-mode="light">Light</button>
+                                <button type="button" data-awrel-mode="dark">Dark</button>
+                            </div>
+                        </div>
+                        <div class="awrel-drawer-group">
+                            <label>One-Click Presets</label>
+                            <div class="awrel-drawer-presets">
+                                ${QUICK_PRESETS.map((p) => `<button type="button" class="awrel-mini-preset" data-awrel-preset="${p.key}"><span class="awrel-mini-swatch" style="background:${p.color}"></span><span class="awrel-mini-label">${p.label}</span><span class="awrel-mini-check" aria-hidden="true">✓</span></button>`).join("")}
+                            </div>
+                        </div>
+                        <div class="awrel-drawer-group">
+                            <label>Accent Color</label>
+                            <div class="awrel-swatch-row">
+                                ${QUICK_SWATCHES.map((c) => `<button type="button" class="awrel-swatch-dot" data-awrel-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}
+                                <label class="awrel-custom-color-wrap" title="Pick custom hex color">
+                                    <input type="color" class="awrel-custom-color-input" aria-label="Custom color" />
+                                </label>
+                            </div>
+                        </div>
+                        <div class="awrel-drawer-group">
+                            <label>Topbar Style</label>
+                            <div class="awrel-seg-row">
+                                <button type="button" data-awrel-topbar="glass">Glass</button>
+                                <button type="button" data-awrel-topbar="solid">Solid</button>
+                                <button type="button" data-awrel-topbar="minimal">Minimal</button>
+                            </div>
+                        </div>
+                        <div class="awrel-drawer-group">
+                            <label>Card Surface</label>
+                            <div class="awrel-seg-row">
+                                <button type="button" data-awrel-card="elevated">Elevated</button>
+                                <button type="button" data-awrel-card="bordered">Bordered</button>
+                                <button type="button" data-awrel-card="glass">Glass</button>
+                            </div>
+                        </div>
+                        <div class="awrel-drawer-group">
+                            <label>UI Density</label>
+                            <div class="awrel-seg-row">
+                                <button type="button" data-awrel-density="compact">Compact</button>
+                                <button type="button" data-awrel-density="comfortable">Default</button>
+                                <button type="button" data-awrel-density="spacious">Spacious</button>
+                            </div>
+                        </div>
+                        <div class="awrel-drawer-group">
+                            <label>Sidebar Active Style</label>
+                            <div class="awrel-seg-row">
+                                <button type="button" data-awrel-sidebar="left-bar">Left Bar</button>
+                                <button type="button" data-awrel-sidebar="soft-glow">Glow</button>
+                                <button type="button" data-awrel-sidebar="pill">Pill</button>
+                            </div>
+                        </div>
+                        <div class="awrel-drawer-group">
+                            <label>Corner Radius</label>
+                            <div class="awrel-seg-row">
+                                <button type="button" data-awrel-radius="sm">SM</button>
+                                <button type="button" data-awrel-radius="md">MD</button>
+                                <button type="button" data-awrel-radius="lg">LG</button>
+                                <button type="button" data-awrel-radius="xl">XL</button>
+                                <button type="button" data-awrel-radius="2xl">2XL</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="awrel-drawer-footer">
+                        <button type="button" class="awrel-drawer-reset" data-awrel-reset-defaults>Reset Defaults</button>
+                        <button type="button" class="awrel-drawer-zen" data-awrel-toggle-zen>Zen Mode</button>
+                    </div>
+                `;
+
+                const setOpen = (open) => {
+                    if (open) syncDrawerActiveStates();
+                    drawerEl.classList.toggle("is-open", open);
+                    backdropEl.classList.toggle("is-open", open);
+                };
+
+                triggerEl.addEventListener("click", () => setOpen(true));
+                backdropEl.addEventListener("click", () => setOpen(false));
+                drawerEl.querySelector(".awrel-drawer-close").addEventListener("click", () => setOpen(false));
+
+                const customPicker = drawerEl.querySelector(".awrel-custom-color-input");
+                customPicker.addEventListener("input", (e) => {
+                    applyAndSaveTheme({ color: e.target.value });
+                });
+
+                drawerEl.addEventListener("click", async (e) => {
+                    const btn = e.target.closest("button");
+                    if (!btn) return;
+                    if (btn.dataset.awrelMode) {
+                        const wantDark = btn.dataset.awrelMode === "dark";
+                        if (document.documentElement.classList.contains("dark") !== wantDark) {
+                            toggleDarkMode();
+                        }
+                        syncDrawerActiveStates();
+                    } else if (btn.dataset.awrelPreset) {
+                        const p = QUICK_PRESETS.find((x) => x.key === btn.dataset.awrelPreset);
+                        if (p) applyAndSaveTheme(p);
+                    } else if (btn.dataset.awrelColor) {
+                        applyAndSaveTheme({ color: btn.dataset.awrelColor });
+                    } else if (btn.dataset.awrelTopbar) {
+                        applyAndSaveTheme({ topbar: btn.dataset.awrelTopbar });
+                    } else if (btn.dataset.awrelCard) {
+                        applyAndSaveTheme({ card: btn.dataset.awrelCard });
+                    } else if (btn.dataset.awrelDensity) {
+                        applyAndSaveTheme({ density: btn.dataset.awrelDensity });
+                    } else if (btn.dataset.awrelSidebar) {
+                        applyAndSaveTheme({ sidebar: btn.dataset.awrelSidebar });
+                    } else if (btn.dataset.awrelRadius) {
+                        applyAndSaveTheme({ radius: btn.dataset.awrelRadius });
+                    } else if (btn.hasAttribute("data-awrel-reset-defaults")) {
+                        const resetUrl = document.documentElement.dataset.awrelResetUrl;
+                        if (resetUrl) {
+                            setStudioStatus("Resetting...", "is-saving");
+                            try {
+                                await fetch(resetUrl, {
+                                    method: "POST",
+                                    headers: {
+                                        "Accept": "application/json",
+                                        "X-CSRF-TOKEN": getCsrfToken(),
+                                    },
+                                    credentials: "same-origin",
+                                });
+                            } catch {}
+                        }
+                        window.location.reload();
+                    }
+                });
+
+                window.addEventListener("awrel-open-customizer", () => setOpen(true));
+                window.addEventListener("awrel-sync-drawer", syncDrawerActiveStates);
+                window.addEventListener("theme-changed", syncDrawerActiveStates);
+
+                document.body.appendChild(backdropEl);
+                document.body.appendChild(drawerEl);
+                document.body.appendChild(triggerEl);
+                syncDrawerActiveStates();
+            }
+
+            ensureFloatingCustomizer();
+            document.addEventListener("livewire:navigated", ensureFloatingCustomizer);
+        }
+
+        // ── RAYCAST-STYLE QUICK COMMAND PALETTE (Ctrl/⌘ + J) ──
+        if (document.documentElement.dataset.awrelCommandPalette !== undefined) {
+            let cmdDialog = null;
+            let activeIdx = 0;
+            let filteredItems = [];
+
+            function collectCommandItems() {
+                const items = [];
+                const seen = new Set();
+
+                // 1. Pinned Favorites
+                if (document.documentElement.dataset.awrelPinnedFavorites !== undefined) {
+                    readStorageList("awrel_pinned_pages").forEach((p) => {
+                        items.push({
+                            group: "★ Pinned Favorites",
+                            label: p.title,
+                            hint: "Favorite",
+                            run: () => navigateSpa(p.url || p.path),
+                        });
+                    });
+
+                    // 2. Recent Pages
+                    readStorageList("awrel_recent_pages")
+                        .filter((p) => p.path !== window.location.pathname)
+                        .slice(0, 4)
+                        .forEach((p) => {
+                            items.push({
+                                group: "Recent Pages",
+                                label: p.title,
+                                hint: "Recent",
+                                run: () => navigateSpa(p.url || p.path),
+                            });
+                        });
+                }
+
+                document.querySelectorAll("a.fi-sidebar-item-btn, a.fi-topbar-item-btn").forEach((link) => {
+                    const label = (link.textContent || "").trim().replace(/\s+/g, " ");
+                    const href = link.getAttribute("href");
+                    if (!label || !href || seen.has(href)) return;
+                    seen.add(href);
+                    items.push({
+                        group: "Navigation",
+                        label,
+                        hint: "Go to page",
+                        run: () => link.click(),
+                    });
+                });
+
+                items.push(
+                    { group: "Actions", label: "Pin / Unpin Current Page", hint: "★ Favorite", run: togglePinCurrentPage },
+                    { group: "Actions", label: "Toggle Dark / Light Mode", hint: "Alt+Shift+D", run: toggleDarkMode },
+                    { group: "Actions", label: "Toggle Zen Focus Mode", hint: "Alt+Shift+Z", run: toggleZenMode },
+                    { group: "Actions", label: "Open Live Theme Studio", hint: "Customize", run: () => window.dispatchEvent(new CustomEvent("awrel-open-customizer")) },
+                    { group: "Actions", label: "Keyboard Shortcuts Guide", hint: "?", run: () => ensureShortcutsDialog().showModal() },
+                );
+
+                QUICK_PRESETS.forEach((p) => {
+                    items.push({
+                        group: "Theme Presets",
+                        label: `Apply Preset: ${p.label}`,
+                        hint: p.topbar,
+                        swatch: p.color,
+                        run: () => applyAndSaveTheme(p),
+                    });
+                });
+
+                return items;
+            }
+
+            function ensureCmdDialog() {
+                if (cmdDialog && cmdDialog.isConnected) return cmdDialog;
+
+                cmdDialog = document.createElement("dialog");
+                cmdDialog.className = "awrel-cmd-dialog";
+                cmdDialog.setAttribute("aria-label", "Quick Command Palette");
+                cmdDialog.innerHTML = `
+                    <div class="awrel-cmd-search">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="17" height="17"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" /></svg>
+                        <input type="text" class="awrel-cmd-input" placeholder="Type a command, page, or preset..." autocomplete="off" />
+                        <kbd>Esc</kbd>
+                    </div>
+                    <div class="awrel-cmd-list"></div>
+                    <div class="awrel-cmd-footer">
+                        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+                        <span><kbd>↵</kbd> Select</span>
+                    </div>
+                `;
+
+                const input = cmdDialog.querySelector(".awrel-cmd-input");
+                const list = cmdDialog.querySelector(".awrel-cmd-list");
+
+                function renderList(query) {
+                    const q = (query || "").trim().toLowerCase();
+                    const all = collectCommandItems();
+                    filteredItems = q
+                        ? all.filter((it) => (it.label + " " + it.group + " " + it.hint).toLowerCase().includes(q))
+                        : all;
+                    activeIdx = 0;
+
+                    if (filteredItems.length === 0) {
+                        list.innerHTML = '<div class="awrel-cmd-empty">No matching commands found.</div>';
+                        return;
+                    }
+
+                    let lastGroup = "";
+                    list.innerHTML = filteredItems
+                        .map((item, idx) => {
+                            const groupHeader = item.group !== lastGroup
+                                ? `<div class="awrel-cmd-group">${item.group}</div>`
+                                : "";
+                            lastGroup = item.group;
+                            const dot = item.swatch
+                                ? `<span class="awrel-cmd-swatch" style="background:${item.swatch}"></span>`
+                                : "";
+                            return `${groupHeader}<button type="button" class="awrel-cmd-item ${idx === activeIdx ? "is-active" : ""}" data-cmd-idx="${idx}"><span class="awrel-cmd-item-left">${dot}<span>${item.label}</span></span><span class="awrel-cmd-hint">${item.hint}</span></button>`;
+                        })
+                        .join("");
+                }
+
+                function updateHighlight() {
+                    list.querySelectorAll(".awrel-cmd-item").forEach((el, idx) => {
+                        el.classList.toggle("is-active", idx === activeIdx);
+                        if (idx === activeIdx) el.scrollIntoView({ block: "nearest" });
+                    });
+                }
+
+                function executeItem(idx) {
+                    const item = filteredItems[idx];
+                    if (!item) return;
+                    cmdDialog.close();
+                    item.run();
+                }
+
+                input.addEventListener("input", () => renderList(input.value));
+                input.addEventListener("keydown", (e) => {
+                    if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        activeIdx = (activeIdx + 1) % Math.max(1, filteredItems.length);
+                        updateHighlight();
+                    } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        activeIdx = (activeIdx - 1 + Math.max(1, filteredItems.length)) % Math.max(1, filteredItems.length);
+                        updateHighlight();
+                    } else if (e.key === "Enter") {
+                        e.preventDefault();
+                        executeItem(activeIdx);
+                    }
+                });
+
+                list.addEventListener("click", (e) => {
+                    const btn = e.target.closest("[data-cmd-idx]");
+                    if (btn) executeItem(Number(btn.dataset.cmdIdx));
+                });
+
+                cmdDialog.addEventListener("click", (e) => {
+                    if (e.target === cmdDialog) cmdDialog.close();
+                });
+
+                cmdDialog._openFresh = () => {
+                    input.value = "";
+                    renderList("");
+                    cmdDialog.showModal();
+                    requestAnimationFrame(() => input.focus());
+                };
+
+                document.body.appendChild(cmdDialog);
+                return cmdDialog;
+            }
+
+            window.addEventListener("awrel-toggle-cmd", () => {
+                const d = ensureCmdDialog();
+                if (d.open) {
+                    d.close();
+                } else {
+                    d._openFresh();
+                }
+            });
+        }
+
+        // ── ANNOUNCEMENT BANNER DISMISS PERSISTENCE ──
+        function syncAnnouncementBanner() {
+            document.querySelectorAll(".awrel-announcement[data-awrel-announcement-id]").forEach((el) => {
+                const id = el.dataset.awrelAnnouncementId;
+                try {
+                    if (sessionStorage.getItem("awrel_dismissed_announcement_" + id) === "1") {
+                        el.classList.add("is-dismissed");
+                    }
+                } catch {
+                    // Ignore storage restrictions.
+                }
+            });
+        }
+
+        syncAnnouncementBanner();
+        document.addEventListener("livewire:navigated", syncAnnouncementBanner);
+
+        document.addEventListener("click", (e) => {
+            const closeBtn = e.target.closest?.("[data-awrel-dismiss-announcement]");
+            if (!closeBtn) return;
+            const banner = closeBtn.closest(".awrel-announcement");
+            if (!banner) return;
+            banner.classList.add("is-dismissed");
+            const id = banner.dataset.awrelAnnouncementId;
+            if (id) {
+                try {
+                    sessionStorage.setItem("awrel_dismissed_announcement_" + id, "1");
+                } catch {
+                    // Ignore storage restrictions.
+                }
+            }
+        });
+
+        // ── CLICK-TO-COPY FLOATING PILL ──
+        if (document.documentElement.dataset.awrelClickToCopy !== undefined) {
+            let copyPill = null;
+            let copyTimer = null;
+
+            function showCopyPill(x, y) {
+                if (!copyPill || !copyPill.isConnected) {
+                    copyPill = document.createElement("div");
+                    copyPill.className = "awrel-copy-pill";
+                    copyPill.textContent = "Copied!";
+                    document.body.appendChild(copyPill);
+                }
+                copyPill.style.left = `${x}px`;
+                copyPill.style.top = `${y}px`;
+                copyPill.classList.add("is-visible");
+                if (copyTimer) clearTimeout(copyTimer);
+                copyTimer = setTimeout(() => copyPill.classList.remove("is-visible"), 1100);
+            }
+
+            document.addEventListener("click", (e) => {
+                const target = e.target.closest?.("[data-awrel-copy], .fi-ta-text-item-copyable, [x-on\\:click*='clipboard']");
+                if (!target) return;
+                const explicit = target.getAttribute("data-awrel-copy");
+                if (explicit && navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(explicit).catch(() => {});
+                }
+                showCopyPill(e.clientX, e.clientY);
+            });
         }
     });
-
-    // ── IMAGE SKELETON ──
-    function setupImgSkel(i) {
-        if (i.classList.contains("awrel-img-skel")||!(i.closest(".fi-ta-cell,.fi-wi-stats-overview-stat"))) return;
-        if (i.complete && i.naturalWidth>0) return;
-        i.classList.add("awrel-img-skeleton");
-        i.addEventListener("load",function(){i.classList.remove("awrel-img-skeleton")},{once:1});
-    }
-    document.querySelectorAll("img").forEach(setupImgSkel);
-    new MutationObserver(function(m){m.forEach(function(mu){mu.addedNodes.forEach(function(n){
-        if(n.nodeType!==1)return;
-        if(n.matches&&n.matches("img"))setupImgSkel(n);
-        if(n.querySelectorAll)n.querySelectorAll("img").forEach(setupImgSkel);
-    })})}).observe(document.documentElement,{childList:1,subtree:1});
-
-    !function(){var b=null;function s(){b||(b=document.createElement("div"),b.className="awrel-offline-banner",b.textContent="You are offline.",document.body.appendChild(b)),requestAnimationFrame(function(){b.classList.add("is-visible")})}function h(){b&&b.classList.remove("is-visible")}window.addEventListener("offline",s),window.addEventListener("online",h),navigator.onLine||s()}();
-
-    !function(){var b=document.createElement("button");b.className="awrel-scroll-top",b.setAttribute("aria-label","Scroll to top"),b.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd"/></svg>',document.body.appendChild(b);var t=!1;window.addEventListener("scroll",function(){t||requestAnimationFrame(function(){var m=document.querySelector(".fi-main-ctn")||document.querySelector("main");b.classList.toggle("is-visible",m?m.getBoundingClientRect().top<-300:!1),t=!1}),t=!0},{passive:1}),b.addEventListener("click",function(){(document.querySelector(".fi-main-ctn")||document.querySelector("main")||document.documentElement).scrollTo({top:0,behavior:"smooth"})})}();
-
-    !function(){var o=new MutationObserver(function(m){m.forEach(function(mu){mu.addedNodes.forEach(function(n){if(n.nodeType!==1)return;var ns=n.matches&&n.matches(".fi-notification")?[n]:n.querySelectorAll?Array.from(n.querySelectorAll(".fi-notification")):[];ns.forEach(function(no){if(!no.querySelector(".awrel-toast-bar")){var b=document.createElement("div");b.className="awrel-toast-bar",no.appendChild(b)}})})})});o.observe(document.documentElement,{childList:1,subtree:1}),document.querySelectorAll(".fi-notification").forEach(function(n){n.querySelector(".awrel-toast-bar")||(b=document.createElement("div"),b.className="awrel-toast-bar",n.appendChild(b))})}();
-
-    document.addEventListener("livewire:navigated",function(){var f=document.querySelector(".fi-page-create-record-form,.fi-page-edit-record-form");if(f){var i=f.querySelector("input:not([type=hidden]):not([disabled])");i&&setTimeout(function(){i.focus()},100)}});
-
-    !function(){var l=document.createElement("div");l.className="awrel-autosave-label",l.textContent="Saving...",document.body.appendChild(l);var t=null;function s(){l.classList.add("is-visible"),t&&clearTimeout(t)}function h(){t&&clearTimeout(t),t=setTimeout(function(){l.classList.remove("is-visible")},800)}document.addEventListener("livewire:navigating",s),document.addEventListener("livewire:navigated",h),document.addEventListener("change",s),document.addEventListener("livewire:init",function(){typeof Livewire!="undefined"&&(Livewire.hook("request",function(){s()}),Livewire.hook("request",function({succeed:e,fail:n}){e(function(){h()}),n(function(){h()})}))})}();
-
 })();

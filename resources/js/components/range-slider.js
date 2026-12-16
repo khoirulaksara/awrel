@@ -9,7 +9,7 @@ export default function (initialWidth) {
 
         updateWidth(value) {
             this.currentWidth = parseInt(value) || 256;
-            this.$wire.set("settings.sidebar_width", this.currentWidth);
+            this.$wire.set("data.sidebar_width", this.currentWidth);
             this.applySidebarWidth(this.currentWidth);
         },
 

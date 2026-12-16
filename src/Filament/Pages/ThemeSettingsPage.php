@@ -7,6 +7,7 @@ use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -17,7 +18,9 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
-use Khoirulaksara\Awrel\Helpers\ThemeSettings; // Added this
+use Khoirulaksara\Awrel\Helpers\AwrelActivity;
+use Khoirulaksara\Awrel\Helpers\ThemeSettings;
+use Livewire\Attributes\On;
 
 class ThemeSettingsPage extends Page implements HasForms
 {
@@ -29,6 +32,7 @@ class ThemeSettingsPage extends Page implements HasForms
 
     protected ?string $heading = 'Awrel Theme Settings';
 
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     public static function getNavigationIcon(): ?string
@@ -51,6 +55,41 @@ class ThemeSettingsPage extends Page implements HasForms
         $this->form->fill(ThemeSettings::all());
     }
 
+    #[On('awrel-studio-saved')]
+    public function syncFromStudio(): void
+    {
+        ThemeSettings::flush();
+        $this->form->fill(ThemeSettings::all());
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public function getPresets(): array
+    {
+        return ThemeSettings::presets();
+    }
+
+    public function applyPreset(string $presetKey): void
+    {
+        $preset = ThemeSettings::presets()[$presetKey] ?? null;
+
+        if (! is_array($preset)) {
+            return;
+        }
+
+        ThemeSettings::applyPreset($presetKey);
+        AwrelActivity::log('theme.preset_applied', 'Applied theme preset: '.($preset['label'] ?? $presetKey));
+        $this->form->fill(ThemeSettings::all());
+        $this->dispatchLivePreview(ThemeSettings::all());
+
+        Notification::make()
+            ->title('Preset applied: '.($preset['label'] ?? $presetKey))
+            ->body('Theme settings have been updated and saved.')
+            ->success()
+            ->send();
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->schema([
@@ -62,54 +101,90 @@ class ThemeSettingsPage extends Page implements HasForms
                         ->schema([
                             Toggle::make('favicon_spinner')
                                 ->label('Animated Favicon Spinner')
-                                ->helperText(
-                                    'Spinner in browser tab on navigation',
-                                ),
+                                ->helperText('Spinner in browser tab on navigation.'),
                             Toggle::make('sticky_table_actions')
                                 ->label('Sticky Table Actions')
-                                ->helperText(
-                                    'Pin actions column on table horizontal scroll',
-                                ),
-                            Toggle::make('loading_bar')
-                                ->label('Livewire Loading Bar')
-                                ->helperText(
-                                    'Progress bar at the top of the viewport during Livewire requests.',
-                                )
+                                ->helperText('Pin actions column on table horizontal scroll.'),
+                            Toggle::make('spa_mode')
+                                ->label('SPA Navigation (No Full Reload)')
+                                ->helperText('Instant page switching via Livewire wire:navigate.')
+                                ->default(true),
+                            Toggle::make('spa_prefetch')
+                                ->label('Hover Prefetching (Production Only)')
+                                ->helperText('Preload menu pages on hover. Best kept off on local single-worker PHP servers to avoid session lock queues.')
+                                ->default(false),
+                            Toggle::make('quick_theme_switcher')
+                                ->label('Quick Dark/Light Button in Topbar')
+                                ->helperText('1-click color mode toggle right in the top navigation bar.')
                                 ->default(true),
                             Toggle::make('page_transition')
                                 ->label('Page Transition')
-                                ->helperText(
-                                    'Smooth fade transition when navigating between pages.',
-                                )
+                                ->helperText('Smooth fade transition when navigating between pages.')
                                 ->default(true),
                             Toggle::make('button_submit_loading')
                                 ->label('Button Submit Loading')
-                                ->helperText(
-                                    'Show a spinner inside action buttons while Livewire requests are in progress.',
-                                )
+                                ->helperText('Show a spinner inside action buttons while Livewire requests run.')
                                 ->default(true),
                             Toggle::make('unsaved_changes_guard')
                                 ->label('Unsaved Changes Guard')
-                                ->helperText(
-                                    'Warn before leaving a page with unsaved changes.',
-                                )
+                                ->helperText('Warn before leaving a form page with unsaved changes.')
                                 ->default(true),
-                        ]),
-                    Tab::make('Branding')
-                        ->icon('heroicon-m-photo')
-                        ->schema([
-                            FileUpload::make('logo_path')
-                                ->label('Logo')
-                                ->directory('awrel')
-                                ->disk('public')
-                                ->image()
-                                ->maxSize(1024)
-                                ->helperText(
-                                    'Upload your own logo to replace the default brand text.',
-                                )
-                                ->preserveFilenames()
-                                ->panelLayout('integrated')
-                                ->columnSpanFull(),
+                            Toggle::make('zen_mode')
+                                ->label('Zen Focus Mode')
+                                ->helperText('Toggle distraction-free workspace with Alt+Shift+Z.')
+                                ->default(true),
+                            Toggle::make('keyboard_shortcuts')
+                                ->label('Keyboard Shortcuts Overlay')
+                                ->helperText('Press ? anywhere to open the keyboard shortcuts guide.')
+                                ->default(true),
+                            Toggle::make('scroll_to_top')
+                                ->label('Scroll-to-Top Progress Button')
+                                ->helperText('Floating scroll-to-top button with reading progress ring.')
+                                ->default(true),
+                            Toggle::make('offline_banner')
+                                ->label('Offline / Reconnected Banner')
+                                ->helperText('Display connectivity status banner when offline or back online.')
+                                ->default(true),
+                            Toggle::make('toast_countdown')
+                                ->label('Toast Countdown Bar')
+                                ->helperText('Animated progress bar inside Filament toast notifications.')
+                                ->default(true),
+                            Toggle::make('environment_badge')
+                                ->label('Environment Badge')
+                                ->helperText('Show a LOCAL / STAGING / TESTING badge in the topbar when not in production.')
+                                ->default(true),
+                            Toggle::make('table_striped_rows')
+                                ->label('Striped Table Rows')
+                                ->helperText('Subtle alternating row shading for easier horizontal scanning.')
+                                ->default(false),
+                            Toggle::make('table_hover_highlight')
+                                ->label('Table Row Hover Glow')
+                                ->helperText('Subtle primary-tinted highlight when hovering over table rows.')
+                                ->default(true),
+                            Toggle::make('click_to_copy_feedback')
+                                ->label('Click-to-Copy Floating Pill')
+                                ->helperText('Show an instant "Copied!" pill near the cursor when copying table values.')
+                                ->default(true),
+                            Toggle::make('floating_customizer')
+                                ->label('Floating Live Theme Customizer')
+                                ->helperText('Slide-over theme studio drawer accessible on every page.')
+                                ->default(true),
+                            Toggle::make('command_palette')
+                                ->label('Quick Command Palette (Ctrl/⌘ + J)')
+                                ->helperText('Raycast-style fuzzy command launcher for pages, presets, and actions.')
+                                ->default(true),
+                            Toggle::make('ambient_gradient')
+                                ->label('Ambient Mesh Gradient Aura')
+                                ->helperText('Subtle primary-tinted radial aura at the top of the workspace.')
+                                ->default(true),
+                            Toggle::make('saved_table_views')
+                                ->label('Saved Table Views (Filter Sets)')
+                                ->helperText('Save and switch named filter/search/sort presets on every Filament table.')
+                                ->default(true),
+                            Toggle::make('pinned_favorites')
+                                ->label('Pinned Favorites & Recent Pages')
+                                ->helperText('Star favorite pages in the topbar and jump to recent pages in Command Palette.')
+                                ->default(true),
                         ]),
                     Tab::make('Appearance')
                         ->icon('heroicon-m-paint-brush')
@@ -119,24 +194,9 @@ class ThemeSettingsPage extends Page implements HasForms
                                 ->label('Primary Color')
                                 ->hex()
                                 ->live()
-                                ->helperText(
-                                    'The main accent color used across the admin panel.',
-                                )
-                                ->afterStateUpdated(function ($state) {
-                                    try {
-                                        $shades = Color::hex($state);
-                                        $this->dispatch(
-                                            'awrel-color-synced',
-                                            color: $state,
-                                            shades: $shades,
-                                        );
-                                    } catch (\Throwable $th) {
-                                        $this->dispatch(
-                                            'awrel-color-synced',
-                                            color: $state,
-                                            shades: [],
-                                        );
-                                    }
+                                ->helperText('The main accent color used across the admin panel.')
+                                ->afterStateUpdated(function (?string $state): void {
+                                    $this->dispatchColorSync($state);
                                 }),
                             Select::make('font_family')
                                 ->label('Font Family')
@@ -144,12 +204,14 @@ class ThemeSettingsPage extends Page implements HasForms
                                     'Plus Jakarta Sans' => 'Plus Jakarta Sans',
                                     'Inter' => 'Inter',
                                     'Instrument Sans' => 'Instrument Sans',
+                                    'DM Sans' => 'DM Sans',
+                                    'Geist' => 'Geist',
                                     'system-ui' => 'system-ui',
                                 ])
                                 ->native(false)
-                                ->helperText(
-                                    'Base font for the admin panel interface.',
-                                ),
+                                ->live()
+                                ->helperText('Base font for the admin panel interface.')
+                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', font: $state)),
                             Select::make('border_radius')
                                 ->label('Border Radius')
                                 ->options([
@@ -160,10 +222,119 @@ class ThemeSettingsPage extends Page implements HasForms
                                     '2xl' => '2xl (1.25rem)',
                                 ])
                                 ->native(false)
+                                ->live()
                                 ->default('2xl')
-                                ->helperText(
-                                    'Controls the rounding of cards, buttons, and panels.',
-                                ),
+                                ->helperText('Controls the rounding of cards, buttons, and panels.')
+                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', radius: $state)),
+                            Select::make('density')
+                                ->label('UI Density')
+                                ->options([
+                                    'compact' => 'Compact — Dense data tables & tight spacing',
+                                    'comfortable' => 'Comfortable — Balanced default spacing',
+                                    'spacious' => 'Spacious — Generous breathing room',
+                                ])
+                                ->native(false)
+                                ->live()
+                                ->default('comfortable')
+                                ->helperText('Adjusts padding and rhythm across cards and tables.')
+                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', density: $state)),
+                            Radio::make('topbar_style')
+                                ->label('Topbar Style')
+                                ->options([
+                                    'glass' => 'Glassmorphism (Frosted primary tint)',
+                                    'solid' => 'Solid Primary (High contrast)',
+                                    'minimal' => 'Minimal (Subtle surface blend)',
+                                ])
+                                ->inline(false)
+                                ->live()
+                                ->default('glass')
+                                ->helperText('Visual treatment of the top navigation bar.')
+                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', topbarStyle: $state)),
+                            Radio::make('card_style')
+                                ->label('Card Surface Style')
+                                ->options([
+                                    'elevated' => 'Elevated (Soft shadow + subtle tint)',
+                                    'bordered' => 'Bordered (Crisp flat border)',
+                                    'glass' => 'Glass (Frosted translucent surfaces)',
+                                ])
+                                ->inline(false)
+                                ->live()
+                                ->default('elevated')
+                                ->helperText('Visual style for sections, stats cards, and tables.')
+                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', cardStyle: $state)),
+                            Select::make('sidebar_active_style')
+                                ->label('Sidebar Active Indicator')
+                                ->options([
+                                    'left-bar' => 'Left Accent Bar (Linear / Vercel style)',
+                                    'soft-glow' => 'Soft Gradient Glow',
+                                    'pill' => 'Classic Filled Pill',
+                                ])
+                                ->native(false)
+                                ->live()
+                                ->default('left-bar')
+                                ->helperText('Visual highlight for the active navigation item in the sidebar.')
+                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', sidebarActiveStyle: $state)),
+                        ]),
+                    Tab::make('Branding')
+                        ->icon('heroicon-m-photo')
+                        ->columns(2)
+                        ->schema([
+                            TextInput::make('brand_name')
+                                ->label('Brand Name')
+                                ->placeholder('e.g. Acme Dashboard')
+                                ->helperText('Override the Filament panel brand name (leave empty to use app default).')
+                                ->maxLength(100),
+                            Toggle::make('logo_monochrome_topbar')
+                                ->label('Monochrome White Logo on Colored Topbar')
+                                ->helperText('Keep OFF to always preserve your custom logo colors.')
+                                ->default(false),
+                            FileUpload::make('logo_path')
+                                ->label('Logo')
+                                ->directory('awrel')
+                                ->disk('public')
+                                ->image()
+                                ->maxSize(1024)
+                                ->helperText('Upload your own logo to replace the default brand text.')
+                                ->preserveFilenames()
+                                ->panelLayout('integrated'),
+                            FileUpload::make('favicon_path')
+                                ->label('Custom Favicon')
+                                ->directory('awrel')
+                                ->disk('public')
+                                ->image()
+                                ->maxSize(512)
+                                ->helperText('Upload a custom PNG/SVG/ICO favicon for browser tabs.')
+                                ->preserveFilenames()
+                                ->panelLayout('integrated'),
+                            Toggle::make('announcement_enabled')
+                                ->label('Enable Topbar Announcement Banner')
+                                ->helperText('Display a system-wide banner above the navigation bar.')
+                                ->default(false),
+                            Toggle::make('announcement_dismissible')
+                                ->label('Dismissible Banner')
+                                ->helperText('Allow users to dismiss the banner for their current session.')
+                                ->default(true),
+                            TextInput::make('announcement_text')
+                                ->label('Announcement Message')
+                                ->placeholder('e.g. Scheduled maintenance tonight at 23:00 WIB.')
+                                ->maxLength(240)
+                                ->columnSpan(1),
+                            Select::make('announcement_color')
+                                ->label('Banner Color')
+                                ->options([
+                                    'primary' => 'Primary',
+                                    'info' => 'Info (Blue)',
+                                    'success' => 'Success (Emerald)',
+                                    'warning' => 'Warning (Amber)',
+                                    'danger' => 'Danger (Red)',
+                                ])
+                                ->native(false)
+                                ->default('primary'),
+                            TextInput::make('footer_text')
+                                ->label('Custom Footer Text')
+                                ->placeholder('© {year} Your Company. All rights reserved.')
+                                ->helperText('Supports {year} placeholder. Leave empty to hide the footer.')
+                                ->columnSpanFull(),
                         ]),
                     Tab::make('Login')
                         ->icon('heroicon-m-lock-closed')
@@ -177,25 +348,19 @@ class ThemeSettingsPage extends Page implements HasForms
                                 ])
                                 ->inline(false)
                                 ->default('centered')
-                                ->helperText(
-                                    'Choose between a centered or split layout for the login page.',
-                                ),
+                                ->helperText('Choose between a centered or split layout for the login page.'),
                             ColorPicker::make('login_background_color')
                                 ->label('Login Background Color')
                                 ->hex()
                                 ->nullable()
-                                ->helperText(
-                                    'Set a background color for the login page.',
-                                ),
+                                ->helperText('Set a background color for the login page.'),
                             FileUpload::make('login_background_image')
                                 ->label('Login Background Image')
                                 ->directory('awrel/login')
                                 ->disk('public')
                                 ->image()
                                 ->maxSize(2048)
-                                ->helperText(
-                                    'Upload a background image for the login page.',
-                                )
+                                ->helperText('Upload a background image for the login page.')
                                 ->preserveFilenames()
                                 ->panelLayout('integrated')
                                 ->columnSpanFull(),
@@ -212,14 +377,10 @@ class ThemeSettingsPage extends Page implements HasForms
                                 ])
                                 ->inline(false)
                                 ->default('sidebar')
-                                ->helperText(
-                                    'Choose between a sidebar or horizontal navigation layout.',
-                                ),
+                                ->helperText('Choose between a sidebar or horizontal navigation layout.'),
                             Toggle::make('boxed_layout')
                                 ->label('Boxed Layout')
-                                ->helperText(
-                                    'Apply a boxed layout to the main content area.',
-                                ),
+                                ->helperText('Apply a boxed layout to the main content area.'),
                             Radio::make('sidebar_position')
                                 ->label('Sidebar Position')
                                 ->options([
@@ -228,9 +389,7 @@ class ThemeSettingsPage extends Page implements HasForms
                                 ])
                                 ->inline(false)
                                 ->default('left')
-                                ->helperText(
-                                    'Set the position of the sidebar (left or right).',
-                                ),
+                                ->helperText('Set the position of the sidebar (left or right).'),
                             TextInput::make('sidebar_width')
                                 ->label('Sidebar Width')
                                 ->numeric()
@@ -238,9 +397,20 @@ class ThemeSettingsPage extends Page implements HasForms
                                 ->minValue(180)
                                 ->maxValue(400)
                                 ->default(256)
-                                ->helperText(
-                                    'Adjust the sidebar width (180px — 400px).',
-                                ),
+                                ->live(onBlur: true)
+                                ->helperText('Adjust the sidebar width (180px — 400px).')
+                                ->afterStateUpdated(fn ($state) => $this->dispatch('awrel-preview-updated', sidebarWidth: (int) $state)),
+                        ]),
+                    Tab::make('Advanced')
+                        ->icon('heroicon-m-code-bracket')
+                        ->schema([
+                            Textarea::make('custom_css')
+                                ->label('Custom CSS')
+                                ->rows(10)
+                                ->placeholder("/* Example: */\n.fi-header-heading { letter-spacing: -0.025em; }")
+                                ->helperText('Inject custom CSS directly into the panel <head> without running a Vite build.')
+                                ->extraInputAttributes(['style' => 'font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem;'])
+                                ->columnSpanFull(),
                         ]),
                 ])
                 ->columnSpanFull(),
@@ -252,22 +422,97 @@ class ThemeSettingsPage extends Page implements HasForms
         $data = $this->form->getState();
 
         ThemeSettings::save($data);
+        AwrelActivity::log('theme.saved', 'Saved Awrel theme settings.');
+        $this->dispatchLivePreview(ThemeSettings::all());
 
         Notification::make()
             ->title('Settings saved successfully.')
+            ->body('Your Awrel theme configuration is now live.')
             ->success()
             ->send();
     }
 
+    /**
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('exportTheme')
+                ->label('Export JSON')
+                ->icon('heroicon-m-arrow-up-tray')
+                ->color('gray')
+                ->modalHeading('Export Awrel Theme Configuration')
+                ->modalDescription('Copy this JSON snippet to back up or share your theme across environments.')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Close')
+                ->schema([
+                    Textarea::make('json')
+                        ->label('Theme JSON')
+                        ->rows(12)
+                        ->readOnly()
+                        ->default(fn (): string => ThemeSettings::exportJson()),
+                ]),
+            Action::make('importTheme')
+                ->label('Import JSON')
+                ->icon('heroicon-m-arrow-down-tray')
+                ->color('gray')
+                ->modalHeading('Import Awrel Theme Configuration')
+                ->modalDescription('Paste an exported Awrel theme JSON object to apply it immediately.')
+                ->schema([
+                    Textarea::make('json')
+                        ->label('Theme JSON')
+                        ->rows(10)
+                        ->required()
+                        ->placeholder('{"primary_color": "#6366f1", "density": "compact"}'),
+                ])
+                ->action(function (array $data): void {
+                    if (! ThemeSettings::importJson((string) ($data['json'] ?? ''))) {
+                        Notification::make()
+                            ->title('Invalid theme JSON')
+                            ->body('Please provide a valid JSON object containing Awrel settings.')
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    $this->form->fill(ThemeSettings::all());
+                    $this->dispatchLivePreview(ThemeSettings::all());
+
+                    Notification::make()
+                        ->title('Theme imported successfully.')
+                        ->success()
+                        ->send();
+                }),
+            Action::make('resetDefaults')
+                ->label('Reset Defaults')
+                ->icon('heroicon-m-arrow-path')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Reset Awrel Theme to Defaults')
+                ->modalDescription('This will restore all colors, typography, surfaces, and layout preferences to their default values.')
+                ->action(function (): void {
+                    ThemeSettings::reset();
+                    $this->form->fill(ThemeSettings::all());
+                    $this->dispatchLivePreview(ThemeSettings::all());
+
+                    Notification::make()
+                        ->title('Theme reset to defaults.')
+                        ->success()
+                        ->send();
+                }),
+        ];
+    }
+
+    /**
+     * @return array<Action>
+     */
     protected function getFormActions(): array
     {
         return [
             Action::make('save')
-                ->label(
-                    __(
-                        'filament-panels::resources/pages/edit-record.form.actions.save.label',
-                    ),
-                )
+                ->label(__('filament-panels::resources/pages/edit-record.form.actions.save.label'))
                 ->submit('save')
                 ->keyBindings(['mod+s']),
         ];
@@ -276,5 +521,46 @@ class ThemeSettingsPage extends Page implements HasForms
     public function content(Schema $schema): Schema
     {
         return $this->form($schema);
+    }
+
+    private function dispatchColorSync(?string $hex): void
+    {
+        if (! is_string($hex) || $hex === '') {
+            return;
+        }
+
+        try {
+            $shades = Color::hex($hex);
+            $this->dispatch('awrel-color-synced', color: $hex, shades: $shades);
+        } catch (\Throwable) {
+            $this->dispatch('awrel-color-synced', color: $hex, shades: []);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     */
+    private function dispatchLivePreview(array $settings): void
+    {
+        if (isset($settings['primary_color']) && is_string($settings['primary_color'])) {
+            $this->dispatchColorSync($settings['primary_color']);
+        }
+
+        $this->dispatch(
+            'awrel-preview-updated',
+            font: $settings['font_family'] ?? null,
+            radius: $settings['border_radius'] ?? null,
+            density: $settings['density'] ?? null,
+            topbarStyle: $settings['topbar_style'] ?? null,
+            cardStyle: $settings['card_style'] ?? null,
+            sidebarActiveStyle: $settings['sidebar_active_style'] ?? null,
+            sidebarWidth: isset($settings['sidebar_width']) ? (int) $settings['sidebar_width'] : null,
+            stickyTableActions: isset($settings['sticky_table_actions']) ? (bool) $settings['sticky_table_actions'] : null,
+            faviconSpinner: isset($settings['favicon_spinner']) ? (bool) $settings['favicon_spinner'] : null,
+            loadingBar: isset($settings['loading_bar']) ? (bool) $settings['loading_bar'] : null,
+            pageTransition: isset($settings['page_transition']) ? (bool) $settings['page_transition'] : null,
+            zenMode: isset($settings['zen_mode']) ? (bool) $settings['zen_mode'] : null,
+            keyboardShortcuts: isset($settings['keyboard_shortcuts']) ? (bool) $settings['keyboard_shortcuts'] : null,
+        );
     }
 }

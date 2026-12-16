@@ -19,7 +19,7 @@ export default function (initialColor) {
 
         setColor(value) {
             this.previewColor = value;
-            this.$wire.set("settings.primary_color", value);
+            this.$wire.set("data.primary_color", value);
 
             if (this.$refs.colorInput) {
                 this.$refs.colorInput.value = value;

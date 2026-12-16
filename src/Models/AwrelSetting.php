@@ -4,12 +4,20 @@ namespace Khoirulaksara\Awrel\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ * @property array<string, mixed>|null $settings
+ */
 class AwrelSetting extends Model
 {
     protected $table = 'awrel_settings';
 
+    /** @var list<string> */
     protected $fillable = ['settings'];
 
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
@@ -22,8 +30,10 @@ class AwrelSetting extends Model
      */
     public static function record(): self
     {
-        return static::first() ?? static::create([
-            'settings' => config('awrel'),
+        return static::query()->first() ?? static::query()->create([
+            'settings' => collect(config('awrel', []))
+                ->except('presets')
+                ->all(),
         ]);
     }
 }

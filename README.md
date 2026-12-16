@@ -6,34 +6,49 @@
 
 ![Awrel Theme Banner](assets/awrel-banner.png)
 
-**Premium dashboard theme plugin for Filament v3.x** — high-end micro-interactions, skeleton loaders, glassmorphism, sticky table actions, and more. Breaks away from the mainstream Tailwind UI look with custom modern layouts and visual enhancements.
+**Premium dashboard theme plugin for Filament v5** — curated one-click presets, real-time live preview, Zen focus mode, keyboard shortcuts overlay, UI density & surface styles, skeleton loaders, glassmorphism, sticky table actions, and more.
 
 ## Features
 
-- **Custom Branding** - Upload your own logo for the admin panel.
-- **Login Page Customization** - Choose layout, background color, and background image for the login page.
-- **Layout Variants** - Switch between sidebar or horizontal navigation, enable boxed layout, and set sidebar position.
-- **Skeleton Loaders** — Automatic table & stats overview skeleton placeholders using `deferLoading()`.
-- **Sticky Table Actions** — Pin the actions column on horizontal table scroll (opt-in).
-- **Loading Bar** — Livewire request progress bar at the top of the viewport.
-- **Animated Favicon Spinner** — Replaces the favicon with an animated spinner during navigation (opt-in).
-- **Disabled Button Shake** — Tactile shake animation when clicking disabled buttons.
-- **Glassmorphism Topbar** — Modern frosted-glass effect on the top navigation bar.
-- **Animated Notification Bell** — Custom CSS keyframe ring animation on hover/new notifications.
-- **Full-width Layout** — Maximizes content area by removing max-width constraints.
-- **Dynamic Color Picker** — Change the primary color from the settings page.
-- **Custom Font & Border Radius** — Choose from multiple font families and border radius values.
-- **Sidebar Width Control** — Adjust sidebar width from the settings page.
-- **Collapsible Sidebar** — Desktop sidebar collapse/expand with smooth animation.
-- **Dark/Light Mode** — Full dark mode support.
+- **Saved Table Views (Filter Sets)** — Save and switch named filter/search/sort presets on every Filament table automatically, persisted per-user in `awrel_table_views`.
+- **Laravel Log Viewer (`Settings → Log Viewer`)** — Safely inspect recent `storage/logs/*.log` entries with level filtering, live search, expandable stack traces, download, and clear actions.
+- **Pinned Favorites & Recent Pages** — Star any page in the topbar and jump to Favorites or Recently Visited Pages directly inside Command Palette (`Ctrl/⌘ + J`).
+- **Activity & Audit Logs (`Settings → Activity Logs`)** — Automatically logs user logins, logouts, failed sign-in attempts, theme updates, and system maintenance actions with CSV export, filtering, 30-day pruning, and `AwrelActivity::log(...)` helper.
+- **System Health & Cache Tools (`Settings → System Tools`)** — Live PHP/Laravel/disk/memory diagnostics, 1-click safe cache/optimize Artisan actions, and storage symlink checker.
+- **Diagnostic CLI (`php artisan awrel:doctor`)** — Verifies PHP/Laravel compatibility, database tables, service provider wiring, storage symlink, and published Filament assets.
+- **Floating Live Theme Studio Drawer** — Slide-over theme customizer accessible on every page (auto-saves to DB with two-way sync to Theme Settings).
+- **Quick Command Palette (`Ctrl/⌘ + J`)** — Raycast/Linear-style fuzzy command launcher indexing all panel pages, presets, and quick actions with full keyboard navigation.
+- **Ambient Mesh Gradient Aura & Sleek Custom Scrollbars** — Subtle primary-tinted radial workspace aura and thin theme-aware scrollbars.
+- **Topbar Quick Controls** — 1-click Dark/Light mode toggle, Zen Focus Mode button, and Command Palette trigger right in the topbar.
+- **One-Click Theme Presets** — Switch between 7 curated palettes (`Next.js Minimal`, `Awrel Amber`, `Midnight Indigo`, `Emerald Glass`, `Rose Quartz`, `Oceanic Cyan`, `Monochrome Pro`) in one click.
+- **SPA Navigation & Native Livewire Progress Bar** — Fast SPA menu switching styled with your theme's primary color and zero JS progress-bar overhead.
+- **Topbar Announcement Banner** — System-wide dismissible notice banner configurable from Theme Settings (with color variants and session persistence).
+- **Environment Badge** — Auto-displays a `LOCAL` / `STAGING` / `TESTING` pill in the topbar when not in production.
+- **Custom Footer & Custom CSS Editor** — Add copyright footer text (`{year}` supported) and inject custom CSS directly from **Settings → Advanced** without running Vite.
+- **Table Enhancements** — Native `Table::configureUsing()` Sticky Table Actions, optional Striped Table Rows, Row Hover Glow, and Click-to-Copy floating `"Copied!"` pill.
+- **Instant Live Preview** — Preview Primary Color, Font Family, Border Radius, UI Density, Topbar Style, Card Style, and Sidebar Width in real time before saving.
+- **Export / Import & Reset** — Export your theme configuration to JSON, import across environments, or reset to defaults with one click.
+- **UI Density Modes** — Switch between `compact`, `comfortable`, and `spacious` spacing.
+- **Topbar & Card Surface Styles** — Choose `glass`, `solid`, or `minimal` topbars and `elevated`, `bordered`, or `glass` cards.
+- **Zen Focus Mode (`Alt+Shift+Z`)** — Hide sidebar & topbar for a distraction-free workspace with a floating exit pill.
+- **Keyboard Shortcuts Overlay (`?`)** — Native glassmorphic shortcuts guide + quick Dark/Light mode toggle (`Alt+Shift+D`).
+- **Scroll-to-Top Progress Ring** — Floating scroll-to-top button with a live circular SVG reading-progress indicator.
+- **Offline / Reconnected Banner** — Clear status notifications when connection drops and recovers.
+- **Toast Countdown Bar** — Animated progress bar inside Filament toast notifications.
+- **Skeleton Loaders** — Automatic table, stats overview, and image skeleton placeholders.
+- **Sticky Table Actions** — Pin the actions column on horizontal table scroll with safe drag-to-scroll (opt-in).
+- **Loading Bar & Animated Favicon Spinner** — Livewire SPA progress bar and canvas-rendered tab spinner.
+- **Button Submit Loading & Disabled Button Shake** — Tactile button micro-interactions respecting `prefers-reduced-motion`.
+- **Unsaved Changes Guard** — Protects form pages from accidental navigation without flagging search/filter inputs.
+- **Custom Branding & Login Page** — Custom logo, centered/split login layouts, background colors & images.
+- **Full-Width / Boxed / Horizontal / Right-Sidebar Layouts** — Flexible layout variants with full dark mode support.
 
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11.x, 12.x, or 13.x
+- Laravel 11.28+, 12.x, or 13.x
 - Filament 5.x
 - Livewire 4.x
-- Tailwind CSS v4
 
 ## Installation
 
@@ -43,144 +58,90 @@
 composer require khoirulaksara/awrel
 ```
 
-### 2. Run the install command (auto-wires everything)
+### 2. Run the install command
 
 ```bash
 php artisan awrel:install
 ```
 
-This single command will:
-- Publish config, views, JS, and public assets
-- Run the database migration and seed default settings
-- Install the Awrel theme CSS (backs up your original Filament theme.css first)
-- **Auto-register** the service provider in `bootstrap/providers.php`
-- **Auto-configure** the plugin in `app/Providers/Filament/AdminPanelProvider.php`
-
-### 3. Build assets
+You can also target a specific panel provider:
 
 ```bash
-npm run build
-
-# Or for development:
-# php artisan filament:assets
-# npm run dev
+php artisan awrel:install --panel=App
 ```
 
-### 4. Login and configure
+This single command will:
+- Publish public assets
+- Run the database migration and seed default settings
+- Register `AwrelThemeServiceProvider` in `bootstrap/providers.php`
+- Wire `AwrelPlugin::make()` into your Filament PanelProvider
+- Sync Filament assets (`php artisan filament:assets`)
 
-Navigate to **Settings → Awrel Theme Settings** in your Filament admin panel to customize colors, fonts, border radius, and layout options.
+### 3. Customize
 
-> **Note:** The install command will not overwrite existing configuration if it detects that settings are already in place. Re-run with `--force` to re-publish assets.
+Navigate to **Settings → Awrel Theme Settings** in your Filament admin panel to apply presets, preview appearance changes live, or export/import JSON configurations.
 
-## Configuration
+## Plugin Configuration
 
-### Env Variables
+All features default to your database/config settings and can optionally be overridden fluently in your PanelProvider:
+
+```php
+use Khoirulaksara\Awrel\AwrelPlugin;
+
+$panel->plugin(
+    AwrelPlugin::make()
+        ->preset('midnight-indigo')   // Optional default preset override
+        ->faviconSpinner()            // Animated favicon spinner
+        ->stickyTableActions()        // Sticky table actions + drag-scroll
+        ->zenMode()                   // Alt+Shift+Z distraction-free mode
+        ->keyboardShortcuts()         // Press ? for shortcuts overlay
+        ->scrollToTop()               // Floating scroll-to-top progress ring
+        ->offlineBanner()             // Offline / Back online banner
+        ->toastCountdown()            // Toast notification countdown bar
+        ->settingsPage(true)          // Enable/disable Theme Settings page
+);
+```
+
+## Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `AWREL_FAVICON_SPINNER` | `false` | Enable favicon spinner on navigation |
-| `AWREL_STICKY_TABLE_ACTIONS` | `false` | Enable sticky table actions column |
-| `AWREL_PRIMARY_COLOR` | `#f59e0b` | Default primary color (amber) |
+| `AWREL_PRIMARY_COLOR` | `#f59e0b` | Default primary accent color |
 | `AWREL_FONT_FAMILY` | `Plus Jakarta Sans` | Default font family |
-| `AWREL_BORDER_RADIUS` | `2xl` | Default border radius |
-| `AWREL_SIDEBAR_WIDTH` | `256` | Default sidebar width in pixels |
+| `AWREL_BORDER_RADIUS` | `2xl` | `sm`, `md`, `lg`, `xl`, or `2xl` |
+| `AWREL_DENSITY` | `comfortable` | `compact`, `comfortable`, or `spacious` |
+| `AWREL_TOPBAR_STYLE` | `glass` | `glass`, `solid`, or `minimal` |
+| `AWREL_CARD_STYLE` | `elevated` | `elevated`, `bordered`, or `glass` |
+| `AWREL_SIDEBAR_WIDTH` | `256` | Sidebar width in pixels (`180`–`400`) |
+| `AWREL_FAVICON_SPINNER` | `false` | Enable animated favicon spinner |
+| `AWREL_STICKY_TABLE_ACTIONS` | `false` | Enable sticky table actions column |
+| `AWREL_ZEN_MODE` | `true` | Enable Zen Focus Mode (`Alt+Shift+Z`) |
+| `AWREL_KEYBOARD_SHORTCUTS` | `true` | Enable Keyboard Shortcuts overlay (`?`) |
+| `AWREL_SCROLL_TO_TOP` | `true` | Enable scroll-to-top progress button |
+| `AWREL_OFFLINE_BANNER` | `true` | Enable offline/reconnected banner |
+| `AWREL_TOAST_COUNTDOWN` | `true` | Enable toast countdown progress bar |
 
-### Plugin Options
+## Keyboard Shortcuts
 
-```php
-AwrelPlugin::make()
-	    ->faviconSpinner()              // Enable animated favicon spinner (can be overridden by DB settings)
-	    ->stickyTableActions()          // Enable sticky table actions column (can be overridden by DB settings)
-```
+| Shortcut | Action |
+|----------|--------|
+| `?` | Open Keyboard Shortcuts overlay |
+| `Alt + Shift + Z` | Toggle Zen Focus Mode |
+| `Alt + Shift + D` | Toggle Dark / Light Mode |
+| `Ctrl / Cmd + S` | Save current form |
+| `Esc` | Exit Zen Mode / close dialog |
 
-Both options can also be toggled from the Theme Settings page in the admin panel.
-
-## Features Detail
-
-### Skeleton Loaders
-
-Automatic skeleton placeholders for:
-- **Tables** — Replaces Filament's default spinner with a realistic table skeleton (header row + 8 body rows with pulsing content bars). Works on any table with `deferLoading()` enabled.
-- **Stats Overview** — Shows animated stat cards matching the real widget layout while data loads.
-
-No configuration needed — works automatically with `deferLoading()`.
-
-### Sticky Table Actions
-
-When enabled, the actions column pins to the right edge when tables overflow horizontally. Includes custom scrollbar styling and drag-to-scroll support.
-
-Enable on the plugin:
-```php
-AwrelPlugin::make()->stickyTableActions();
-```
-
-### Loading Bar
-
-A lightweight progress bar at the top of the viewport that activates on Livewire SPA navigation. Always-on, no configuration needed.
-
-### Animated Favicon Spinner
-
-Replaces the browser tab favicon with an animated SVG spinner during Livewire navigation requests, then restores the original favicon when the request finishes. Uses your panel's primary color.
-
-Enable on the plugin:
-```php
-AwrelPlugin::make()->faviconSpinner();
-```
-
-### Disabled Button Shake
-
-A snappy side-to-side shake micro-interaction when clicking disabled buttons. Always-on, CSS and JS included by default.
-
-### Glassmorphism Topbar
-
-Modern frosted-glass effect (`backdrop-filter: blur()`) on the top navigation bar with semi-transparent background that adapts to light/dark mode.
-
-## Customization
-
-### Theme Settings Page
-
-Navigate to **Settings → Awrel Theme Settings** in your Filament admin panel to customize:
-
-- **General:**
-    - **Favicon Spinner** — Toggle on/off
-    - **Sticky Table Actions** — Toggle on/off
-- **Branding:**
-    - **Logo** — Upload your custom logo
-- **Appearance:**
-    - **Primary Color** — Pick any color with the color picker
-    - **Font Family** — Choose from Plus Jakarta Sans, Inter, Instrument Sans, or system-ui
-    - **Border Radius** — sm, md, lg, xl, or 2xl
-- **Login Page:**
-    - **Login Page Layout** — Choose between centered or split layout
-    - **Login Background Color** — Set a background color
-    - **Login Background Image** — Upload a background image
-- **Layout:**
-    - **Layout Variant** — Choose between sidebar or horizontal navigation
-    - **Boxed Layout** — Toggle for main content area
-    - **Sidebar Position** — Set sidebar to left or right
-    - **Sidebar Width** — Adjustable from 180px to 400px
-
-### CSS Custom Properties
-
-The theme exposes CSS custom properties that you can override:
-
-```css
-:root {
-    --awrel-font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-    --awrel-border-radius: 2xl;
-    --awrel-sidebar-width: 256px;
-}
-```
-
-### Publishing Assets
+## Publishing Assets
 
 ```bash
-# Publish all assets
 php artisan vendor:publish --tag=awrel-config
+php artisan vendor:publish --tag=awrel-migrations
 php artisan vendor:publish --tag=awrel-views
-php artisan vendor:publish --tag=awrel-js
 php artisan vendor:publish --tag=awrel-public
+```
 
-# Or publish specific tags
-php artisan vendor:publish --tag=awrel-config
+## Uninstalling
+
+```bash
+php artisan awrel:uninstall
 ```

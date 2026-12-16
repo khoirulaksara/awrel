@@ -1,5 +1,6 @@
 {
-    "description": "Premium dashboard theme plugin for Filament v5 with micro-interactions, skeleton loaders, glassmorphism, sticky table actions, and more.",
+    "name": "khoirulaksara/awrel",
+    "description": "Premium dashboard theme plugin for Filament v5 with theme presets, live customizer, zen mode, micro-interactions, skeleton loaders, glassmorphism, sticky table actions, and more.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -19,16 +20,21 @@
     ],
     "require": {
         "php": "^8.2",
-        "laravel/framework": "^11.0|^12.0|^13.0",
+        "laravel/framework": "^11.28|^12.0|^13.0",
         "filament/filament": "^5.0",
         "filament/support": "^5.0",
         "livewire/livewire": "^4.0",
         "blade-ui-kit/blade-heroicons": "^2.0",
-        "spatie/laravel-package-tools": "^1.15"
+        "spatie/laravel-package-tools": "^1.16"
     },
     "autoload": {
         "psr-4": {
             "Khoirulaksara\\Awrel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Khoirulaksara\\Awrel\\Tests\\": "tests/"
         }
     },
     "extra": {
@@ -43,6 +49,5 @@
         "source": "https://github.com/khoirulaksara/awrel"
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-    "name": "khoirulaksara/awrel"
+    "prefer-stable": true
 }

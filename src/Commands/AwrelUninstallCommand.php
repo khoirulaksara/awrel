@@ -3,11 +3,16 @@
 namespace Khoirulaksara\Awrel\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Khoirulaksara\Awrel\Helpers\ThemeSettings;
 
 class AwrelUninstallCommand extends Command
 {
-    protected $signature = 'awrel:uninstall {--force : Skip confirmation prompt}';
+    protected $signature = 'awrel:uninstall
+                            {--panel=Admin : The Filament panel provider name (e.g. Admin)}
+                            {--force : Skip confirmation prompt}';
 
     protected $description = 'Uninstall Awrel Theme and revert all auto-wired changes';
 
@@ -24,195 +29,164 @@ class AwrelUninstallCommand extends Command
 
         $this->components->info('Uninstalling Awrel Theme...');
 
-        // ── 1. Revert AdminPanelProvider.php ──
         $this->revertPanelPlugin();
-
-        // ── 2. Revert bootstrap/providers.php ──
         $this->revertServiceProvider();
-
-        // ── 3. Restore original theme CSS ──
         $this->restoreThemeCss();
-
-        // ── 4. Drop the awrel_settings table ──
         $this->dropSettingsTable();
-
-        // ── 5. Remove published assets ──
         $this->removePublishedAssets();
-
-        // ── 6. Clean stale vite.config.js references ──
         $this->fixViteConfig();
+
+        ThemeSettings::flush();
 
         $this->components->info('Awrel Theme uninstalled successfully.');
 
         return self::SUCCESS;
     }
 
-    /**
-     * Remove AwrelPlugin and ThemeSettingsPage from AdminPanelProvider.php.
-     */
     protected function revertPanelPlugin(): void
     {
-        $panelPath = app_path('Providers/Filament/AdminPanelProvider.php');
+        $panelPath = $this->resolvePanelProviderPath();
 
-        if (! file_exists($panelPath)) {
+        if ($panelPath === null) {
             $this->components->warn(
-                'AdminPanelProvider.php not found. Skipping panel cleanup.',
+                'No Filament PanelProvider found. Skipping panel cleanup.',
             );
 
             return;
         }
 
-        $contents = file_get_contents($panelPath);
+        $contents = File::get($panelPath);
         $original = $contents;
-        $changed = false;
 
-        // Remove use statements
         $contents = preg_replace(
-            '/^use Khoirulaksara\\\\Awrel\\\\AwrelPlugin;\s*$/m',
+            '/^use Khoirulaksara\\\\Awrel\\\\AwrelPlugin;\s*\R?/m',
             '',
             $contents,
-        );
+        ) ?? $contents;
+
         $contents = preg_replace(
-            '/^use Khoirulaksara\\\\Awrel\\\\Filament\\\\Pages\\\\ThemeSettingsPage;\s*$/m',
+            '/^use Khoirulaksara\\\\Awrel\\\\Filament\\\\Pages\\\\ThemeSettingsPage;\s*\R?/m',
             '',
             $contents,
-        );
+        ) ?? $contents;
 
-        // Remove ->plugin(AwrelPlugin::make(...)...) block
-        // Uses .*? (non-greedy) with /s flag to span the entire
-        // injected call up to the first `);` which closes the statement.
+        // Safely remove single-line or multi-line ->plugin(AwrelPlugin::make()...) without consuming the statement terminator.
         $contents = preg_replace(
-            "/\s*->plugin\(AwrelPlugin::make.*?\);/s",
+            '/\s*->plugin\(\s*AwrelPlugin::make\(\)(?:\s*->[a-zA-Z0-9_]+\([^)]*\))*\s*\)/s',
             '',
             $contents,
-        );
+        ) ?? $contents;
 
-        // Remove ->viteTheme(...) call
-        $contents = preg_replace("/\s*->viteTheme\([^)]+\)/", '', $contents);
-
-        // Remove whitespace left from empty lines after removal
-        $contents = preg_replace('/\n{3,}/', "\n\n", $contents);
-
-        // Optionally remove ThemeSettingsPage from pages array.
-        // Preserves Dashboard::class if it's the only remaining page.
         $contents = preg_replace(
-            "/,\s*ThemeSettingsPage::class/",
+            '/,\s*ThemeSettingsPage::class/',
             '',
             $contents,
-        );
+        ) ?? $contents;
 
-        if ($contents !== $original) {
-            file_put_contents($panelPath, $contents);
-            $changed = true;
+        $contents = preg_replace("/\n{3,}/", "\n\n", $contents) ?? $contents;
+
+        $changed = $contents !== $original;
+        if ($changed) {
+            File::put($panelPath, $contents);
         }
 
         $this->components->task(
             'Reverting plugin registration',
-            fn () => $changed
-                ? 'Removed from AdminPanelProvider'
+            fn (): string => $changed
+                ? 'Removed from '.basename($panelPath)
                 : 'Skipped (not found)',
         );
     }
 
-    /**
-     * Remove AwrelThemeServiceProvider from bootstrap/providers.php.
-     */
     protected function revertServiceProvider(): void
     {
         $path = base_path('bootstrap/providers.php');
 
-        if (! file_exists($path)) {
-            $this->components->warn(
-                'bootstrap/providers.php not found. Skipping.',
-            );
+        if (! File::exists($path)) {
+            $this->components->warn('bootstrap/providers.php not found. Skipping.');
 
             return;
         }
 
-        $contents = file_get_contents($path);
+        $contents = File::get($path);
         $original = $contents;
 
-        // Remove use statement
         $contents = preg_replace(
-            '/^use Khoirulaksara\\\\Awrel\\\\AwrelThemeServiceProvider;\s*$/m',
+            '/^use Khoirulaksara\\\\Awrel\\\\AwrelThemeServiceProvider;\s*\R?/m',
             '',
             $contents,
-        );
+        ) ?? $contents;
 
-        // Remove class from return array
         $contents = preg_replace(
-            "/\s+AwrelThemeServiceProvider::class,\s*/",
-            '',
+            '/\s+AwrelThemeServiceProvider::class,\s*/',
+            "\n",
             $contents,
-        );
+        ) ?? $contents;
 
-        // Clean up empty lines
-        $contents = preg_replace('/\n{3,}/', "\n\n", $contents);
+        $contents = preg_replace("/\n{3,}/", "\n\n", $contents) ?? $contents;
 
         $changed = $contents !== $original;
         if ($changed) {
-            file_put_contents($path, $contents);
+            File::put($path, $contents);
         }
 
         $this->components->task(
             'Reverting service provider',
-            fn () => $changed
+            fn (): string => $changed
                 ? 'Removed from bootstrap/providers.php'
                 : 'Skipped (not found)',
         );
     }
 
-    /**
-     * Restore the original theme.css from backup, or remove the Awrel CSS.
-     */
     protected function restoreThemeCss(): void
     {
         $target = resource_path('css/filament/admin/theme.css');
         $backup = $target.'.awrel-backup';
 
-        if (file_exists($backup)) {
-            copy($backup, $target);
-            unlink($backup);
+        if (File::exists($backup)) {
+            File::move($backup, $target);
 
             $this->components->task(
                 'Restoring theme CSS',
-                fn () => 'Restored from backup',
-            );
-        } elseif (file_exists($target)) {
-            unlink($target);
-
-            $this->components->task(
-                'Removing theme CSS',
-                fn () => 'Removed (no backup found)',
+                fn (): string => 'Restored from backup',
             );
         } else {
-            $this->components->task('Theme CSS', fn () => 'Skipped (not found)');
+            $this->components->task('Theme CSS', fn (): string => 'Skipped (no backup found)');
         }
     }
 
-    /**
-     * Drop the awrel_settings table.
-     */
     protected function dropSettingsTable(): void
     {
-        if (Schema::hasTable('awrel_settings')) {
-            Schema::dropIfExists('awrel_settings');
+        $dropped = [];
+
+        foreach (['awrel_settings', 'awrel_activity_logs', 'awrel_table_views'] as $table) {
+            if (Schema::hasTable($table)) {
+                Schema::dropIfExists($table);
+                $dropped[] = $table;
+            }
+        }
+
+        if ($dropped !== []) {
+            try {
+                DB::table('migrations')
+                    ->where('migration', 'like', '%awrel%')
+                    ->delete();
+            } catch (\Throwable) {
+                // Ignore if migrations table is unavailable.
+            }
 
             $this->components->task(
-                'Dropping settings table',
-                fn () => 'Dropped awrel_settings',
+                'Dropping Awrel tables',
+                fn (): string => 'Dropped '.implode(', ', $dropped),
             );
         } else {
             $this->components->task(
-                'Dropping settings table',
-                fn () => 'Skipped (table not found)',
+                'Dropping Awrel tables',
+                fn (): string => 'Skipped (tables not found)',
             );
         }
     }
 
-    /**
-     * Remove published assets from the application.
-     */
     protected function removePublishedAssets(): void
     {
         $paths = [
@@ -220,89 +194,69 @@ class AwrelUninstallCommand extends Command
             resource_path('views/vendor/awrel'),
             resource_path('js/vendor/awrel'),
             public_path('vendor/awrel'),
+            public_path('css/khoirulaksara/awrel'),
+            public_path('js/khoirulaksara/awrel'),
         ];
 
         $count = 0;
         foreach ($paths as $path) {
-            if (is_file($path)) {
-                unlink($path);
+            if (File::isFile($path)) {
+                File::delete($path);
                 $count++;
-            } elseif (is_dir($path)) {
-                $this->rmdirRecursive($path);
+            } elseif (File::isDirectory($path)) {
+                File::deleteDirectory($path);
                 $count++;
             }
         }
 
         $this->components->task(
             'Removing published assets',
-            fn () => "Removed {$count} assets",
+            fn (): string => "Removed {$count} assets",
         );
     }
 
-    /**
-     * Recursively delete a directory and all its contents.
-     */
-    protected function rmdirRecursive(string $dir): void
-    {
-        if (! is_dir($dir)) {
-            return;
-        }
-
-        $items = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(
-                $dir,
-                \RecursiveDirectoryIterator::SKIP_DOTS,
-            ),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($items as $item) {
-            if ($item->isDir()) {
-                rmdir($item->getRealPath());
-            } else {
-                unlink($item->getRealPath());
-            }
-        }
-
-        rmdir($dir);
-    }
-
-    /**
-     * Remove Awrel theme CSS references from vite.config.js.
-     *
-     * 1. Removes any stale vendor-path CSS references from old installs.
-     * 2. Removes 'resources/css/filament/admin/theme.css' from the
-     *    input array.
-     */
     protected function fixViteConfig(): void
     {
         $vitePath = base_path('vite.config.js');
 
-        if (! file_exists($vitePath)) {
+        if (! File::exists($vitePath)) {
             return;
         }
 
-        $contents = file_get_contents($vitePath);
+        $contents = File::get($vitePath);
         $original = $contents;
 
-        // 1. Remove stale vendor CSS references
         $contents = preg_replace(
             '/\s*[\'"][^\'"]*resources\/css\/vendor\/awrel[^\'"]*[\'"][,\s]*\n?/',
             "\n",
             $contents,
-        );
+        ) ?? $contents;
 
-        // 2. Remove the current theme CSS path from the input array
-        $contents = preg_replace(
-            '/\s*[\'"]resources\/css\/filament\/admin\/theme\.css[\'"][,\s]*\n?/',
-            "\n",
-            $contents,
-        );
-
-        $contents = preg_replace("/\n{3,}/", "\n\n", $contents);
+        $contents = preg_replace("/\n{3,}/", "\n\n", $contents) ?? $contents;
 
         if ($contents !== $original) {
-            file_put_contents($vitePath, $contents);
+            File::put($vitePath, $contents);
         }
+    }
+
+    protected function resolvePanelProviderPath(): ?string
+    {
+        $panelName = ucfirst((string) $this->option('panel'));
+        $preferred = app_path("Providers/Filament/{$panelName}PanelProvider.php");
+
+        if (File::exists($preferred)) {
+            return $preferred;
+        }
+
+        $directory = app_path('Providers/Filament');
+        if (! File::isDirectory($directory)) {
+            return null;
+        }
+
+        foreach (File::glob($directory.'/*PanelProvider.php') as $candidate) {
+            return $candidate;
+        }
+
+        return null;
     }
 }
