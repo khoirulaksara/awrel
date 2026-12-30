@@ -39,6 +39,7 @@
     });
 
     const RADIUS_MAP = {
+        none: "0px",
         sm: "0.375rem",
         md: "0.5rem",
         lg: "0.75rem",
@@ -1409,6 +1410,8 @@
         let pendingServerPayload = {};
         let saveDebounceTimer = null;
         let statusHideTimer = null;
+        let studioScope = "workspace";
+        const PERSONAL_KEYS = new Set(["density", "topbar_style", "card_style", "sidebar_active_style", "sidebar_position", "table_striped_rows", "ambient_gradient"]);
 
         function setStudioStatus(text, stateClass = "") {
             const badge = document.querySelector(".awrel-drawer-status");
@@ -1430,10 +1433,18 @@
         }
 
         function persistThemeToServer(dbPatch) {
-            const saveUrl = document.documentElement.dataset.awrelSaveUrl;
-            if (!saveUrl) return;
+            const isPersonal = studioScope === "personal" && document.documentElement.dataset.awrelPerUserPrefs !== undefined;
+            const targetUrl = isPersonal
+                ? document.documentElement.dataset.awrelUserPrefsUrl
+                : document.documentElement.dataset.awrelSaveUrl;
+            if (!targetUrl) return;
 
-            pendingServerPayload = { ...pendingServerPayload, ...dbPatch };
+            const filteredPatch = isPersonal
+                ? Object.fromEntries(Object.entries(dbPatch).filter(([k]) => PERSONAL_KEYS.has(k)))
+                : dbPatch;
+            if (Object.keys(filteredPatch).length === 0) return;
+
+            pendingServerPayload = { ...pendingServerPayload, ...filteredPatch };
             setStudioStatus("Saving...", "is-saving");
 
             if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
@@ -1441,7 +1452,7 @@
                 const payload = { ...pendingServerPayload };
                 pendingServerPayload = {};
                 try {
-                    const res = await fetch(saveUrl, {
+                    const res = await fetch(targetUrl, {
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json",
@@ -1452,8 +1463,8 @@
                         body: JSON.stringify(payload),
                     });
                     if (res.ok) {
-                        setStudioStatus("Saved ✓", "is-saved");
-                        if (typeof Livewire !== "undefined" && typeof Livewire.dispatch === "function") {
+                        setStudioStatus(isPersonal ? "Saved for you ✓" : "Saved ✓", "is-saved");
+                        if (!isPersonal && typeof Livewire !== "undefined" && typeof Livewire.dispatch === "function") {
                             Livewire.dispatch("awrel-studio-saved");
                         }
                     } else {
@@ -1525,6 +1536,9 @@
                 const isDark = document.documentElement.classList.contains("dark");
                 const activeColor = (d.awrelPrimaryColor || "#f59e0b").toLowerCase();
 
+                drawerEl.querySelectorAll("[data-awrel-scope]").forEach((b) => {
+                    b.classList.toggle("is-active", b.dataset.awrelScope === studioScope);
+                });
                 drawerEl.querySelectorAll("[data-awrel-mode]").forEach((b) => {
                     b.classList.toggle("is-active", (b.dataset.awrelMode === "dark") === isDark);
                 });
@@ -1590,6 +1604,15 @@
                         <button type="button" class="awrel-drawer-close" aria-label="Close">&times;</button>
                     </div>
                     <div class="awrel-drawer-body">
+                        ${document.documentElement.dataset.awrelPerUserPrefs !== undefined ? `
+                        <div class="awrel-drawer-group">
+                            <label>Save Scope</label>
+                            <div class="awrel-seg-row">
+                                <button type="button" data-awrel-scope="workspace">Workspace</button>
+                                <button type="button" data-awrel-scope="personal">My Preferences</button>
+                            </div>
+                        </div>
+                        ` : ""}
                         <div class="awrel-drawer-group">
                             <label>Color Mode</label>
                             <div class="awrel-seg-row">
@@ -1647,6 +1670,7 @@
                         <div class="awrel-drawer-group">
                             <label>Corner Radius</label>
                             <div class="awrel-seg-row">
+                                <button type="button" data-awrel-radius="none">0</button>
                                 <button type="button" data-awrel-radius="sm">SM</button>
                                 <button type="button" data-awrel-radius="md">MD</button>
                                 <button type="button" data-awrel-radius="lg">LG</button>
@@ -1679,6 +1703,11 @@
                 drawerEl.addEventListener("click", async (e) => {
                     const btn = e.target.closest("button");
                     if (!btn) return;
+                    if (btn.dataset.awrelScope) {
+                        studioScope = btn.dataset.awrelScope === "personal" ? "personal" : "workspace";
+                        syncDrawerActiveStates();
+                        return;
+                    }
                     if (btn.dataset.awrelMode) {
                         const wantDark = btn.dataset.awrelMode === "dark";
                         if (document.documentElement.classList.contains("dark") !== wantDark) {
@@ -1701,12 +1730,15 @@
                     } else if (btn.dataset.awrelRadius) {
                         applyAndSaveTheme({ radius: btn.dataset.awrelRadius });
                     } else if (btn.hasAttribute("data-awrel-reset-defaults")) {
-                        const resetUrl = document.documentElement.dataset.awrelResetUrl;
+                        const isPersonal = studioScope === "personal" && document.documentElement.dataset.awrelPerUserPrefs !== undefined;
+                        const resetUrl = isPersonal
+                            ? document.documentElement.dataset.awrelUserPrefsUrl
+                            : document.documentElement.dataset.awrelResetUrl;
                         if (resetUrl) {
                             setStudioStatus("Resetting...", "is-saving");
                             try {
                                 await fetch(resetUrl, {
-                                    method: "POST",
+                                    method: isPersonal ? "DELETE" : "POST",
                                     headers: {
                                         "Accept": "application/json",
                                         "X-CSRF-TOKEN": getCsrfToken(),

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Khoirulaksara\Awrel\Helpers\AwrelActivity;
 use Khoirulaksara\Awrel\Helpers\ThemeSettings;
+use Khoirulaksara\Awrel\Helpers\UserPreferences;
 use Khoirulaksara\Awrel\Models\AwrelTableView;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -235,6 +236,42 @@ class AwrelThemeServiceProvider extends PackageServiceProvider
 
                     return response()->json(['deleted' => $deleted > 0]);
                 })->name('awrel.table-views.destroy');
+            });
+
+        Route::middleware(['web', 'auth'])
+            ->prefix('awrel/user-preferences')
+            ->group(function (): void {
+                Route::get('/', function (): JsonResponse {
+                    return response()->json([
+                        'enabled' => ThemeSettings::isPerUserPreferencesEnabled(),
+                        'preferences' => UserPreferences::all(),
+                    ]);
+                })->name('awrel.user-preferences.index');
+
+                Route::post('/', function (Request $request): JsonResponse {
+                    if (! ThemeSettings::isPerUserPreferencesEnabled()) {
+                        return response()->json(['saved' => false, 'message' => 'Per-user preferences are disabled.'], 403);
+                    }
+
+                    $payload = $request->only(UserPreferences::ALLOWED_KEYS);
+                    if ($payload !== []) {
+                        UserPreferences::save($payload);
+                    }
+
+                    return response()->json([
+                        'saved' => true,
+                        'preferences' => UserPreferences::all(),
+                    ]);
+                })->name('awrel.user-preferences.save');
+
+                Route::delete('/', function (): JsonResponse {
+                    UserPreferences::reset();
+
+                    return response()->json([
+                        'reset' => true,
+                        'preferences' => [],
+                    ]);
+                })->name('awrel.user-preferences.reset');
             });
     }
 

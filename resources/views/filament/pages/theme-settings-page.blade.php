@@ -129,6 +129,18 @@
                 background: rgba(156, 163, 175, 0.16);
                 color: #d1d5db;
             }
+            .awrel-settings-actions {
+                margin-top: 1.5rem;
+                padding-top: 1.25rem;
+                border-top: 1px solid rgba(15, 23, 42, 0.08);
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 0.75rem;
+            }
+            .dark .awrel-settings-actions {
+                border-top-color: rgba(255, 255, 255, 0.08);
+            }
         </style>
 
         <section class="awrel-presets-card">
@@ -179,8 +191,8 @@
     <form wire:submit="save" data-awrel-ignore-dirty>
         {{ $this->form }}
 
-        <div class="mt-6 flex justify-end gap-3">
-            <x-filament::button type="submit" color="primary" icon="heroicon-m-check">
+        <div class="awrel-settings-actions">
+            <x-filament::button type="submit" color="primary" size="lg">
                 Save changes
             </x-filament::button>
         </div>

@@ -2,6 +2,7 @@
 
 namespace Khoirulaksara\Awrel\Helpers;
 
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Khoirulaksara\Awrel\Models\AwrelSetting;
@@ -9,9 +10,8 @@ use Khoirulaksara\Awrel\Models\AwrelSetting;
 /**
  * Central helper for reading and persisting Awrel theme settings.
  *
- * Reads from the database settings table with a fallback to config defaults.
- * Results are cached both in-memory (per request) and in Laravel's cache store,
- * with automatic invalidation on every write.
+ * Supports global settings, Filament multi-tenant scoping (per tenant_id),
+ * and lightweight per-user visual preference overrides.
  */
 class ThemeSettings
 {
@@ -44,6 +44,14 @@ class ThemeSettings
         'ambient_gradient',
         'saved_table_views',
         'pinned_favorites',
+        'per_user_preferences',
+        'multi_tenant',
+        'dashboard_widgets',
+        'hide_default_widgets',
+        'custom_profile_page',
+        'shield_integration',
+        'shield_super_admin_role',
+        'phosphor_icons',
         'primary_color',
         'font_family',
         'border_radius',
@@ -67,6 +75,11 @@ class ThemeSettings
         'footer_text',
         'custom_css',
         'login_layout',
+        'login_gradient',
+        'login_headline',
+        'login_subtitle',
+        'login_support_text',
+        'login_support_url',
         'login_background_color',
         'login_background_image',
         'layout_variant',
@@ -74,8 +87,58 @@ class ThemeSettings
         'sidebar_position',
     ];
 
-    /** @var array<string, mixed>|null */
-    private static ?array $settings = null;
+    /** @var array<string, array<string, mixed>> */
+    private static array $settingsByScope = [];
+
+    /** @var string|null Explicit tenant override (mainly for testing/CLI) */
+    private static ?string $forcedTenantId = null;
+
+    /**
+     * Force a specific tenant scope for the current request (pass null to clear).
+     */
+    public static function forTenant(?string $tenantId): void
+    {
+        static::$forcedTenantId = $tenantId;
+    }
+
+    /**
+     * Resolve the active tenant ID when multi-tenancy is enabled.
+     */
+    public static function activeTenantId(): ?string
+    {
+        if (static::$forcedTenantId !== null) {
+            return static::$forcedTenantId !== '' ? static::$forcedTenantId : null;
+        }
+
+        try {
+            if (! (bool) config('awrel.multi_tenant', true)) {
+                return null;
+            }
+
+            $tenant = Filament::getTenant();
+            if ($tenant !== null && method_exists($tenant, 'getKey')) {
+                $key = $tenant->getKey();
+
+                return $key !== null ? (string) $key : null;
+            }
+        } catch (\Throwable) {
+            // Filament facade or tenant not resolved yet.
+        }
+
+        return null;
+    }
+
+    private static function scopeKey(?string $tenantId = null): string
+    {
+        $resolved = $tenantId ?? static::activeTenantId();
+
+        return $resolved !== null ? 'tenant:'.$resolved : 'global';
+    }
+
+    private static function cacheKey(?string $tenantId = null): string
+    {
+        return self::CACHE_KEY.':'.static::scopeKey($tenantId);
+    }
 
     /**
      * Override settings in-memory for the current request.
@@ -84,7 +147,8 @@ class ThemeSettings
      */
     public static function setOverride(array $settings): void
     {
-        static::$settings = array_merge(static::all(), $settings);
+        $scope = static::scopeKey();
+        static::$settingsByScope[$scope] = array_merge(static::all(), $settings);
     }
 
     /**
@@ -94,49 +158,62 @@ class ThemeSettings
      */
     public static function defaults(): array
     {
-        $config = config('awrel', []);
+        try {
+            $config = config('awrel', []);
+        } catch (\Throwable) {
+            $config = [];
+        }
+
+        if (! is_array($config) || $config === []) {
+            $configPath = __DIR__.'/../../config/awrel.php';
+            $config = is_file($configPath) ? (array) require $configPath : [];
+        }
+
         unset($config['presets']);
 
         return $config;
     }
 
     /**
-     * Get all settings (merged DB values over config defaults).
+     * Get all settings (merged DB values over config defaults) for the active scope.
      *
      * @return array<string, mixed>
      */
     public static function all(): array
     {
-        if (static::$settings !== null) {
-            return static::$settings;
+        $tenantId = static::activeTenantId();
+        $scope = static::scopeKey($tenantId);
+
+        if (isset(static::$settingsByScope[$scope])) {
+            return static::$settingsByScope[$scope];
         }
 
         $defaults = static::defaults();
+        $cacheKey = static::cacheKey($tenantId);
 
         try {
-            $cached = Cache::get(self::CACHE_KEY);
+            $cached = Cache::get($cacheKey);
             if (is_array($cached)) {
-                return static::$settings = array_merge($defaults, $cached);
+                return static::$settingsByScope[$scope] = array_merge($defaults, $cached);
             }
         } catch (\Throwable) {
             // Cache facade/store unavailable during early bootstrap or unit tests.
         }
 
         try {
-            $record = AwrelSetting::record();
+            $record = AwrelSetting::record($tenantId);
             $db = is_array($record->settings) ? $record->settings : [];
-            Cache::put(self::CACHE_KEY, $db, self::CACHE_TTL_SECONDS);
+            Cache::put($cacheKey, $db, self::CACHE_TTL_SECONDS);
 
-            return static::$settings = array_merge($defaults, $db);
+            return static::$settingsByScope[$scope] = array_merge($defaults, $db);
         } catch (\Throwable) {
             // Table may not exist yet (fresh install, before first migration).
-            // Intentionally do not persist this fallback to Cache.
-            return static::$settings = $defaults;
+            return static::$settingsByScope[$scope] = $defaults;
         }
     }
 
     /**
-     * Get a single setting value.
+     * Get a single setting value (global/tenant scope).
      */
     public static function get(string $key, mixed $default = null): mixed
     {
@@ -144,14 +221,35 @@ class ThemeSettings
     }
 
     /**
-     * Save settings to the database and invalidate all caches.
+     * Get a setting value with per-user preference override when enabled.
+     */
+    public static function effective(string $key, mixed $default = null): mixed
+    {
+        $base = static::get($key, $default);
+
+        if (
+            in_array($key, UserPreferences::ALLOWED_KEYS, true)
+            && static::isPerUserPreferencesEnabled()
+        ) {
+            $userValue = UserPreferences::get($key);
+            if ($userValue !== null) {
+                return $userValue;
+            }
+        }
+
+        return $base;
+    }
+
+    /**
+     * Save settings to the database for the active tenant/global scope and invalidate caches.
      *
      * @param  array<string, mixed>  $settings
      */
     public static function save(array $settings): void
     {
         $filtered = array_intersect_key($settings, array_flip(self::ALLOWED_KEYS));
-        $record = AwrelSetting::record();
+        $tenantId = static::activeTenantId();
+        $record = AwrelSetting::record($tenantId);
         $merged = array_merge($record->settings ?? [], $filtered);
 
         $record->update(['settings' => $merged]);
@@ -160,11 +258,12 @@ class ThemeSettings
     }
 
     /**
-     * Reset all settings back to config defaults.
+     * Reset all settings back to config defaults for the active scope.
      */
     public static function reset(): void
     {
-        $record = AwrelSetting::record();
+        $tenantId = static::activeTenantId();
+        $record = AwrelSetting::record($tenantId);
         $record->update(['settings' => static::defaults()]);
 
         static::flush();
@@ -227,7 +326,8 @@ class ThemeSettings
      */
     public static function forget(string $key): void
     {
-        $record = AwrelSetting::record();
+        $tenantId = static::activeTenantId();
+        $record = AwrelSetting::record($tenantId);
         $current = $record->settings ?? [];
         unset($current[$key]);
         $record->update(['settings' => $current]);
@@ -240,10 +340,12 @@ class ThemeSettings
      */
     public static function flush(): void
     {
-        static::$settings = null;
+        $tenantId = static::activeTenantId();
+        static::$settingsByScope = [];
 
         try {
             Cache::forget(self::CACHE_KEY);
+            Cache::forget(static::cacheKey($tenantId));
         } catch (\Throwable) {
             // Cache store unavailable in early bootstrap / minimal test env.
         }
@@ -342,7 +444,7 @@ class ThemeSettings
 
     public static function isTableStripedRowsEnabled(): bool
     {
-        return (bool) static::get('table_striped_rows', false);
+        return (bool) static::effective('table_striped_rows', false);
     }
 
     public static function isTableHoverHighlightEnabled(): bool
@@ -367,7 +469,7 @@ class ThemeSettings
 
     public static function isAmbientGradientEnabled(): bool
     {
-        return (bool) static::get('ambient_gradient', true);
+        return (bool) static::effective('ambient_gradient', true);
     }
 
     public static function isSavedTableViewsEnabled(): bool
@@ -378,6 +480,48 @@ class ThemeSettings
     public static function isPinnedFavoritesEnabled(): bool
     {
         return (bool) static::get('pinned_favorites', true);
+    }
+
+    public static function isPerUserPreferencesEnabled(): bool
+    {
+        return (bool) static::get('per_user_preferences', true);
+    }
+
+    public static function isMultiTenantEnabled(): bool
+    {
+        return (bool) static::get('multi_tenant', true);
+    }
+
+    public static function isDashboardWidgetsEnabled(): bool
+    {
+        return (bool) static::get('dashboard_widgets', true);
+    }
+
+    public static function isHideDefaultWidgetsEnabled(): bool
+    {
+        return (bool) static::get('hide_default_widgets', true);
+    }
+
+    public static function isCustomProfilePageEnabled(): bool
+    {
+        return (bool) static::get('custom_profile_page', true);
+    }
+
+    public static function isShieldIntegrationEnabled(): bool
+    {
+        return (bool) static::get('shield_integration', true);
+    }
+
+    public static function shieldSuperAdminRole(): string
+    {
+        $role = static::get('shield_super_admin_role', 'super_admin');
+
+        return is_string($role) && trim($role) !== '' ? trim($role) : 'super_admin';
+    }
+
+    public static function isPhosphorIconsEnabled(): bool
+    {
+        return (bool) static::get('phosphor_icons', true);
     }
 
     /*
@@ -444,12 +588,12 @@ class ThemeSettings
 
     public static function borderRadius(): string
     {
-        return (string) static::get('border_radius', '2xl');
+        return (string) static::get('border_radius', 'none');
     }
 
     public static function density(): string
     {
-        $value = (string) static::get('density', 'comfortable');
+        $value = (string) static::effective('density', 'comfortable');
 
         return in_array($value, ['compact', 'comfortable', 'spacious'], true)
             ? $value
@@ -458,7 +602,7 @@ class ThemeSettings
 
     public static function topbarStyle(): string
     {
-        $value = (string) static::get('topbar_style', 'glass');
+        $value = (string) static::effective('topbar_style', 'glass');
 
         return in_array($value, ['glass', 'solid', 'minimal'], true)
             ? $value
@@ -467,7 +611,7 @@ class ThemeSettings
 
     public static function cardStyle(): string
     {
-        $value = (string) static::get('card_style', 'elevated');
+        $value = (string) static::effective('card_style', 'elevated');
 
         return in_array($value, ['elevated', 'bordered', 'glass'], true)
             ? $value
@@ -476,7 +620,7 @@ class ThemeSettings
 
     public static function sidebarActiveStyle(): string
     {
-        $value = (string) static::get('sidebar_active_style', 'left-bar');
+        $value = (string) static::effective('sidebar_active_style', 'left-bar');
 
         return in_array($value, ['pill', 'left-bar', 'soft-glow'], true)
             ? $value
@@ -561,7 +705,48 @@ class ThemeSettings
 
     public static function loginLayout(): string
     {
-        return (string) static::get('login_layout', 'centered');
+        $value = (string) static::get('login_layout', 'centered');
+
+        return in_array($value, ['centered', 'glass', 'split', 'minimal'], true)
+            ? $value
+            : 'centered';
+    }
+
+    public static function loginGradient(): string
+    {
+        $value = (string) static::get('login_gradient', 'none');
+
+        return in_array($value, ['none', 'mesh', 'aurora', 'midnight', 'sunset'], true)
+            ? $value
+            : 'none';
+    }
+
+    public static function loginHeadline(): ?string
+    {
+        $val = static::get('login_headline');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
+    }
+
+    public static function loginSubtitle(): ?string
+    {
+        $val = static::get('login_subtitle');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
+    }
+
+    public static function loginSupportText(): ?string
+    {
+        $val = static::get('login_support_text');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
+    }
+
+    public static function loginSupportUrl(): ?string
+    {
+        $val = static::get('login_support_url');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
     }
 
     public static function loginBackgroundColor(): ?string
@@ -640,7 +825,9 @@ class ThemeSettings
 
     public static function sidebarPosition(): string
     {
-        return (string) static::get('sidebar_position', 'left');
+        $value = (string) static::effective('sidebar_position', 'left');
+
+        return in_array($value, ['left', 'right'], true) ? $value : 'left';
     }
 
     public static function isSidebarRight(): bool

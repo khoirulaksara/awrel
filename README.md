@@ -4,6 +4,8 @@
 
 # Awrel
 
+[![Tests](https://github.com/khoirulaksara/awrel/actions/workflows/tests.yml/badge.svg)](https://github.com/khoirulaksara/awrel/actions/workflows/tests.yml)
+
 ![Awrel Banner](assets/awrel-banner.png)
 
 A panel-scoped theme and admin utility plugin for **Filament v5** and **Laravel 11.28+ / 12.x / 13.x**.
@@ -21,10 +23,16 @@ A panel-scoped theme and admin utility plugin for **Filament v5** and **Laravel 
 - 7 built-in presets (`Next.js Minimal`, `Awrel Amber`, `Midnight Indigo`, `Emerald Glass`, `Rose Quartz`, `Oceanic Cyan`, `Monochrome Pro`)
 - Floating Theme Studio drawer with live preview and DB persistence
 - UI density (`compact`, `comfortable`, `spacious`), topbar styles (`glass`, `solid`, `minimal`), card styles (`elevated`, `bordered`, `glass`), and sidebar active indicator styles
-- Custom brand name, logo, favicon, login page layout/background, announcement banner, footer text, and custom CSS editor
+- Custom brand name, logo, favicon, announcement banner, footer text, Site & SEO metadata, and custom CSS editor
+- **Auth & Login Page Builder** — 4 layouts (`centered`, `glass`, `split`, `minimal`), built-in backdrop gradients (`mesh`, `aurora`, `midnight`, `sunset`), custom headline/subtitle, and support link
+- **Per-User Preferences** — users can override density, topbar, card surface, and sidebar style for themselves in Theme Studio without affecting other users
+- **Multi-Tenant Theme Scoping** — isolates settings per `tenant_id` automatically when Filament Multi-Tenancy is enabled
 - Export / Import theme JSON and Reset to Defaults
 
 **Admin Utilities**
+- **Dashboard Widget Pack** — Welcome banner, Quick Access links, and Recent Activity feed, with optional hiding of default Filament `AccountWidget` and `FilamentInfoWidget`
+- **Custom Profile Page** — Account details (avatar, job title, phone, bio), password management, recent account activity, and personal workspace preferences in one page
+- **Filament Shield Ready** — automatically registers `bezhansalleh/filament-shield` when installed, enforces Shield page/widget permissions, displays role badges on profile, and adds a Shield sync action in System Tools
 - **Saved Table Views** — save filter, search, and sort combinations above any Filament table
 - **Command Palette (`Ctrl/⌘ + J`)** — search pages, presets, actions, pinned favorites, and recent pages
 - **Activity Logs** (`Settings → Activity Logs`) — logs logins, logouts, failed sign-ins, theme updates, and system actions with CSV export and `AwrelActivity::log(...)`

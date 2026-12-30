@@ -25,6 +25,7 @@ class HookRegistrar
         $this->registerEnvironmentBadge();
         $this->registerTopbarQuickControls();
         $this->registerCustomFooter();
+        $this->registerLoginBuilderHooks();
     }
 
     /**
@@ -61,6 +62,8 @@ class HookRegistrar
             'awrelAmbientGradient' => 'isAmbientGradientEnabled',
             'awrelSavedTableViews' => 'isSavedTableViewsEnabled',
             'awrelPinnedFavorites' => 'isPinnedFavoritesEnabled',
+            'awrelPerUserPrefs' => 'isPerUserPreferencesEnabled',
+            'awrelHideDefaultWidgets' => 'isHideDefaultWidgetsEnabled',
         ];
     }
 
@@ -102,6 +105,7 @@ class HookRegistrar
                 $saveUrl = e(url('/awrel/theme-studio/save'));
                 $resetUrl = e(url('/awrel/theme-studio/reset'));
                 $tableViewsUrl = e(url('/awrel/table-views'));
+                $userPrefsUrl = e(url('/awrel/user-preferences'));
                 $faviconUrl = e(ThemeSettings::faviconUrl() ?? '');
 
                 $assignments[] = "d.awrelDensity='{$density}';";
@@ -114,6 +118,7 @@ class HookRegistrar
                 $assignments[] = "d.awrelSaveUrl='{$saveUrl}';";
                 $assignments[] = "d.awrelResetUrl='{$resetUrl}';";
                 $assignments[] = "d.awrelTableViewsUrl='{$tableViewsUrl}';";
+                $assignments[] = "d.awrelUserPrefsUrl='{$userPrefsUrl}';";
                 if ($faviconUrl !== '') {
                     $assignments[] = "d.awrelFaviconUrl='{$faviconUrl}';";
                 }
@@ -154,7 +159,8 @@ class HookRegistrar
                 .$this->loginCss()
                 .$layoutCss
                 .$this->stickyTableActionsCss()
-                .$this->tableEnhancementsCss(),
+                .$this->tableEnhancementsCss()
+                .$this->hideDefaultWidgetsCss(),
             )
             .$this->customCssTag();
     }
@@ -167,12 +173,13 @@ class HookRegistrar
     private function radiusCssValue(string $radius): string
     {
         return match ($radius) {
+            'none' => '0px',
             'sm' => '0.375rem',
             'md' => '0.5rem',
             'lg' => '0.75rem',
             'xl' => '1rem',
             '2xl' => '1.25rem',
-            default => '1.25rem',
+            default => '0px',
         };
     }
 
@@ -295,14 +302,22 @@ class HookRegistrar
             html[data-awrel-theme] .fi-dropdown-panel,
             html[data-awrel-theme] .fi-modal-window,
             html[data-awrel-theme] .fi-section-header,
+            html[data-awrel-theme] .fi-tabs,
+            html[data-awrel-theme] .fi-fo-tabs,
             html[data-awrel-theme] .awrel-table-skeleton-header,
             html[data-awrel-theme] .awrel-skeleton-card {
                 border-radius: var(--awrel-border-radius);
             }
             html[data-awrel-theme] .fi-input-wrp,
             html[data-awrel-theme] .fi-btn,
+            html[data-awrel-theme] .fi-sidebar-item-btn,
+            html[data-awrel-theme] .fi-badge,
             html[data-awrel-theme] .badge {
                 border-radius: min(var(--awrel-border-radius), 0.75rem);
+            }
+            /* Universal sharp-corner enforcement when border_radius = none (0px) */
+            html[data-awrel-theme][data-awrel-radius="none"] *:not(input[type="radio"]):not(.awrel-env-dot):not(.awrel-swatch-dot):not(.fi-fo-toggle):not(.fi-fo-toggle *) {
+                border-radius: 0px !important;
             }
         CSS;
     }
@@ -359,14 +374,31 @@ class HookRegistrar
     private function loginCss(): string
     {
         $loginLayout = ThemeSettings::loginLayout();
+        $loginGradient = ThemeSettings::loginGradient();
         $loginBgColor = ThemeSettings::loginBackgroundColor();
         $loginBgImageUrl = ThemeSettings::loginBackgroundImageUrl();
 
-        if ($loginLayout !== 'split' && ! $loginBgColor && ! $loginBgImageUrl) {
+        if ($loginLayout === 'centered' && $loginGradient === 'none' && ! $loginBgColor && ! $loginBgImageUrl) {
             return '';
         }
 
-        $css = "\n\n/* Custom Login Page */\n";
+        $css = "\n\n/* Custom Login Page Builder */\n";
+
+        $gradientMap = [
+            'mesh' => 'radial-gradient(at 18% 20%, color-mix(in srgb, var(--color-primary-500, #f59e0b) 28%, transparent) 0px, transparent 52%), radial-gradient(at 84% 78%, color-mix(in srgb, var(--color-primary-400, #fbbf24) 22%, transparent) 0px, transparent 50%), linear-gradient(135deg, #f8fafc 0%, #eef2f6 100%)',
+            'aurora' => 'radial-gradient(ellipse at 20% 0%, rgba(16, 185, 129, 0.25) 0%, transparent 55%), radial-gradient(ellipse at 85% 95%, rgba(99, 102, 241, 0.28) 0%, transparent 55%), linear-gradient(160deg, #0f172a 0%, #111827 100%)',
+            'midnight' => 'radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.30) 0%, transparent 45%), radial-gradient(circle at 85% 80%, rgba(236, 72, 153, 0.18) 0%, transparent 45%), linear-gradient(145deg, #09090b 0%, #18181b 100%)',
+            'sunset' => 'radial-gradient(circle at 20% 25%, rgba(245, 158, 11, 0.28) 0%, transparent 50%), radial-gradient(circle at 80% 80%, rgba(244, 63, 94, 0.24) 0%, transparent 50%), linear-gradient(145deg, #fffbeb 0%, #fff1f2 100%)',
+        ];
+
+        if ($loginGradient !== 'none' && isset($gradientMap[$loginGradient])) {
+            $bg = $gradientMap[$loginGradient];
+            $css .= <<<CSS
+                html[data-awrel-theme] .fi-simple-layout {
+                    background: {$bg} !important;
+                }
+            CSS;
+        }
 
         if ($loginBgImageUrl) {
             $safeBg = e($loginBgImageUrl);
@@ -391,6 +423,35 @@ class HookRegistrar
             $css .= <<<CSS
                 html[data-awrel-theme] .fi-simple-layout {
                     background-color: {$safeColor} !important;
+                }
+            CSS;
+        }
+
+        if ($loginLayout === 'glass') {
+            $css .= <<<'CSS'
+                html[data-awrel-theme] .fi-simple-layout .fi-simple-main {
+                    background: rgba(255, 255, 255, 0.72) !important;
+                    backdrop-filter: blur(20px) saturate(160%) !important;
+                    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.45) !important;
+                    box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.2) !important;
+                }
+                html[data-awrel-theme].dark .fi-simple-layout .fi-simple-main {
+                    background: rgba(17, 24, 39, 0.72) !important;
+                    border-color: rgba(255, 255, 255, 0.1) !important;
+                    box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.55) !important;
+                }
+            CSS;
+        }
+
+        if ($loginLayout === 'minimal') {
+            $css .= <<<'CSS'
+                html[data-awrel-theme] .fi-simple-layout .fi-simple-main {
+                    background: transparent !important;
+                    box-shadow: none !important;
+                    border: none !important;
+                    ring: 0 !important;
+                    --tw-ring-shadow: 0 0 #0000 !important;
                 }
             CSS;
         }
@@ -605,6 +666,79 @@ class HookRegistrar
         }
 
         return $css;
+    }
+
+    private function hideDefaultWidgetsCss(): string
+    {
+        if (! $this->awrelPlugin->isHideDefaultWidgetsEnabled()) {
+            return '';
+        }
+
+        return <<<'CSS'
+
+            /* Hide ONLY the leaf grid cells containing default Filament Account & Info widgets (never outer wrapper grids) */
+            html[data-awrel-theme] .fi-grid-col:has(.fi-account-widget):not(:has(.fi-grid)),
+            html[data-awrel-theme] .fi-grid-col:has(.fi-filament-info-widget):not(:has(.fi-grid)),
+            html[data-awrel-theme] .fi-wi-widget.fi-account-widget,
+            html[data-awrel-theme] .fi-wi-widget.fi-filament-info-widget {
+                display: none !important;
+            }
+        CSS;
+    }
+
+    private function registerLoginBuilderHooks(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE,
+            function (): string {
+                if (! $this->isCurrentPanel()) {
+                    return '';
+                }
+
+                $headline = ThemeSettings::loginHeadline();
+                $subtitle = ThemeSettings::loginSubtitle();
+
+                if (! $headline && ! $subtitle) {
+                    return '';
+                }
+
+                $html = '<div class="awrel-login-intro">';
+                if ($headline) {
+                    $html .= '<p class="awrel-login-headline">'.e($headline).'</p>';
+                }
+                if ($subtitle) {
+                    $html .= '<p class="awrel-login-subtitle">'.e($subtitle).'</p>';
+                }
+                $html .= '</div>';
+
+                return $html;
+            },
+        );
+
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+            function (): string {
+                if (! $this->isCurrentPanel()) {
+                    return '';
+                }
+
+                $text = ThemeSettings::loginSupportText();
+                $url = ThemeSettings::loginSupportUrl();
+
+                if (! $text) {
+                    return '';
+                }
+
+                $safeText = e($text);
+                if ($url && preg_match('#^(https?://|mailto:|/)#i', $url)) {
+                    $safeUrl = e($url);
+
+                    return "<div class=\"awrel-login-support\"><a href=\"{$safeUrl}\" target=\"_blank\" rel=\"noopener noreferrer\">{$safeText}</a></div>";
+                }
+
+                return "<div class=\"awrel-login-support\"><span>{$safeText}</span></div>";
+            },
+        );
     }
 
     private function customCssTag(): string

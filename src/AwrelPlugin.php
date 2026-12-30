@@ -9,11 +9,18 @@ use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Table;
 use Khoirulaksara\Awrel\Filament\Pages\ActivityLogPage;
+use Khoirulaksara\Awrel\Filament\Pages\AwrelProfilePage;
 use Khoirulaksara\Awrel\Filament\Pages\LogViewerPage;
 use Khoirulaksara\Awrel\Filament\Pages\SystemToolsPage;
 use Khoirulaksara\Awrel\Filament\Pages\ThemeSettingsPage;
+use Khoirulaksara\Awrel\Filament\Widgets\AwrelQuickLinksWidget;
+use Khoirulaksara\Awrel\Filament\Widgets\AwrelRecentActivityWidget;
+use Khoirulaksara\Awrel\Filament\Widgets\AwrelWelcomeWidget;
+use Khoirulaksara\Awrel\Helpers\ShieldBridge;
 use Khoirulaksara\Awrel\Helpers\ThemeSettings;
+use Khoirulaksara\Awrel\Services\AwrelAvatarProvider;
 use Khoirulaksara\Awrel\Services\HookRegistrar;
+use Khoirulaksara\Awrel\Services\PhosphorIcons;
 
 class AwrelPlugin implements Plugin
 {
@@ -66,6 +73,18 @@ class AwrelPlugin implements Plugin
     protected ?bool $savedTableViewsEnabled = null;
 
     protected ?bool $pinnedFavoritesEnabled = null;
+
+    protected ?bool $perUserPreferencesEnabled = null;
+
+    protected ?bool $dashboardWidgetsEnabled = null;
+
+    protected ?bool $hideDefaultWidgetsEnabled = null;
+
+    protected ?bool $profilePageEnabled = null;
+
+    protected ?bool $shieldEnabled = null;
+
+    protected ?bool $phosphorIconsEnabled = null;
 
     protected bool $settingsPageEnabled = true;
 
@@ -126,6 +145,11 @@ class AwrelPlugin implements Plugin
             $this->quickThemeSwitcherEnabled = false;
             $this->spaModeEnabled = false;
             $this->layoutOverridesEnabled = false;
+            $this->perUserPreferencesEnabled = false;
+            $this->dashboardWidgetsEnabled = false;
+            $this->hideDefaultWidgetsEnabled = false;
+            $this->profilePageEnabled = false;
+            $this->shieldEnabled = false;
         }
 
         return $this;
@@ -525,6 +549,94 @@ class AwrelPlugin implements Plugin
         return $this->pinnedFavoritesEnabled ?? ThemeSettings::isPinnedFavoritesEnabled();
     }
 
+    public function perUserPreferences(bool $condition = true): static
+    {
+        $this->perUserPreferencesEnabled = $condition;
+
+        return $this;
+    }
+
+    public function isPerUserPreferencesEnabled(): bool
+    {
+        return $this->perUserPreferencesEnabled ?? ThemeSettings::isPerUserPreferencesEnabled();
+    }
+
+    public function dashboardWidgets(bool $condition = true): static
+    {
+        $this->dashboardWidgetsEnabled = $condition;
+
+        return $this;
+    }
+
+    public function isDashboardWidgetsEnabled(): bool
+    {
+        return $this->dashboardWidgetsEnabled ?? ThemeSettings::isDashboardWidgetsEnabled();
+    }
+
+    public function hideDefaultWidgets(bool $condition = true): static
+    {
+        $this->hideDefaultWidgetsEnabled = $condition;
+
+        return $this;
+    }
+
+    public function isHideDefaultWidgetsEnabled(): bool
+    {
+        return $this->hideDefaultWidgetsEnabled ?? ThemeSettings::isHideDefaultWidgetsEnabled();
+    }
+
+    public function profilePage(bool $condition = true): static
+    {
+        $this->profilePageEnabled = $condition;
+
+        return $this;
+    }
+
+    public function isProfilePageEnabled(): bool
+    {
+        return $this->profilePageEnabled ?? ThemeSettings::isCustomProfilePageEnabled();
+    }
+
+    public function withShield(bool $condition = true): static
+    {
+        $this->shieldEnabled = $condition;
+
+        return $this;
+    }
+
+    public function isShieldEnabled(): bool
+    {
+        return $this->shieldEnabled ?? ThemeSettings::isShieldIntegrationEnabled();
+    }
+
+    public function phosphorIcons(bool $condition = true): static
+    {
+        $this->phosphorIconsEnabled = $condition;
+
+        return $this;
+    }
+
+    public function isPhosphorIconsEnabled(): bool
+    {
+        return $this->phosphorIconsEnabled ?? ThemeSettings::isPhosphorIconsEnabled();
+    }
+
+    /**
+     * @return list<class-string>
+     */
+    public function getWidgets(): array
+    {
+        if (! $this->isDashboardWidgetsEnabled()) {
+            return [];
+        }
+
+        return [
+            AwrelWelcomeWidget::class,
+            AwrelQuickLinksWidget::class,
+            AwrelRecentActivityWidget::class,
+        ];
+    }
+
     /**
      * @return list<class-string>
      */
@@ -577,6 +689,21 @@ class AwrelPlugin implements Plugin
             $panel->pages($this->getPages());
         }
 
+        if ($this->getWidgets() !== []) {
+            $panel->widgets($this->getWidgets());
+        }
+
+        if ($this->isProfilePageEnabled()) {
+            if (! $panel->hasProfile()) {
+                $panel->profile(AwrelProfilePage::class, isSimple: false);
+            }
+            $panel->defaultAvatarProvider(AwrelAvatarProvider::class);
+        }
+
+        if ($this->isShieldEnabled()) {
+            ShieldBridge::registerOnPanel($panel);
+        }
+
         if ($this->darkModeOverride !== null) {
             $panel->darkMode($this->darkModeOverride);
         }
@@ -626,6 +753,10 @@ class AwrelPlugin implements Plugin
             AwrelThemeServiceProvider::assets($this->includeScripts),
             AwrelThemeServiceProvider::assetPackageName(),
         );
+
+        if ($this->isPhosphorIconsEnabled()) {
+            PhosphorIcons::register();
+        }
 
         (new HookRegistrar($this, $panel))->registerHooks();
 

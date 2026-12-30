@@ -2,6 +2,25 @@
 
 All notable changes to `khoirulaksara/awrel` are documented in this file.
 
+## [1.8.0] - 2026-12-30
+
+### Added
+- **Dashboard Widget Pack**: `AwrelWelcomeWidget`, `AwrelQuickLinksWidget`, and `AwrelRecentActivityWidget` registered automatically via `AwrelPlugin::dashboardWidgets()` (opt-outable per panel and disabled in `themeOnly()`).
+- **Hide Default Filament Widgets**: `AwrelPlugin::hideDefaultWidgets()` and `hide_default_widgets` setting to cleanly hide Filament's default `AccountWidget` and `FilamentInfoWidget`.
+- **Auth & Login Page Builder**: 4 layouts (`centered`, `glass`, `split`, `minimal`), 4 backdrop gradients (`mesh`, `aurora`, `midnight`, `sunset`), custom headline/subtitle, and support link footer.
+- **Per-User Preferences**: `awrel_user_preferences` table, `UserPreferences` helper, `/awrel/user-preferences` endpoints, and a `Workspace / My Preferences` save scope toggle in Theme Studio.
+- **Multi-Tenant Theme Scoping**: nullable `tenant_id` column on `awrel_settings` with automatic `Filament::getTenant()` scoping and isolated per-tenant caching.
+- **Custom Profile Page**: `AwrelProfilePage` registered via `AwrelPlugin::profilePage()` with Account (avatar, job title, phone, bio), Security (password change + recent account activity), and My Workspace segmented preference tabs, plus `AwrelAvatarProvider` so uploaded avatars appear in the topbar user menu automatically.
+- **Filament Shield Integration**: `ShieldBridge` & `AwrelPlugin::withShield()` auto-register `FilamentShieldPlugin` when `bezhansalleh/filament-shield` is installed, display user roles on the profile page, add a `Sync Shield Permissions` button in System Tools, and enforce Shield permissions across Awrel pages and widgets.
+- **Built-in Phosphor Duotone Icons**: zero-dependency `PhosphorIcons` icon set (`AwrelPlugin::phosphorIcons()`) replacing Filament v5 panel, table, action, modal, breadcrumb, and pagination icon aliases.
+- **Sharp Corner Mode (`none` / `0px`)**: added `none` (`0px`) as the default corner radius with universal sharp-corner enforcement across Filament and Awrel components.
+- **GitHub Actions CI**: `.github/workflows/tests.yml` testing PHP 8.2, 8.3, and 8.4 with `php -l` and PHPUnit, plus `tests/FeaturePackTest.php`.
+
+### Fixed
+- Fixed light-mode dropdown text/icon contrast inside colored (`glass` / `solid`) topbars.
+- Fixed sibling `glass` `.fi-section` stacking context overlapping open `ColorPicker` and `Select` popovers.
+- Reorganized `ThemeSettingsPage` and `AwrelProfilePage` into compact sections with segmented `ToggleButtons`.
+
 ## [1.7.0] - 2026-12-30
 
 ### Changed

@@ -10,8 +10,12 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 use Khoirulaksara\Awrel\Helpers\AwrelActivity;
+use Khoirulaksara\Awrel\Helpers\ShieldBridge;
+use Khoirulaksara\Awrel\Helpers\ThemeSettings;
 use Khoirulaksara\Awrel\Models\AwrelActivityLog;
+use Khoirulaksara\Awrel\Services\PhosphorIcons;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ActivityLogPage extends Page implements HasTable
@@ -26,9 +30,16 @@ class ActivityLogPage extends Page implements HasTable
 
     protected ?string $subheading = 'Sign-ins, failed logins, theme changes, and system commands.';
 
-    public static function getNavigationIcon(): ?string
+    public static function canAccess(): bool
     {
-        return 'heroicon-o-clipboard-document-list';
+        return ShieldBridge::canAccessPage(static::class);
+    }
+
+    public static function getNavigationIcon(): string|Htmlable|null
+    {
+        return ThemeSettings::isPhosphorIconsEnabled()
+            ? PhosphorIcons::svg('clipboard', 'fi-icon fi-size-lg')
+            : 'heroicon-o-clipboard-document-list';
     }
 
     public static function getNavigationGroup(): ?string

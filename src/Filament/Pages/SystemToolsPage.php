@@ -5,10 +5,13 @@ namespace Khoirulaksara\Awrel\Filament\Pages;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Khoirulaksara\Awrel\Helpers\AwrelActivity;
+use Khoirulaksara\Awrel\Helpers\ShieldBridge;
 use Khoirulaksara\Awrel\Helpers\ThemeSettings;
+use Khoirulaksara\Awrel\Services\PhosphorIcons;
 
 class SystemToolsPage extends Page
 {
@@ -20,9 +23,16 @@ class SystemToolsPage extends Page
 
     protected ?string $subheading = 'Environment status and cache management.';
 
-    public static function getNavigationIcon(): ?string
+    public static function canAccess(): bool
     {
-        return 'heroicon-o-wrench-screwdriver';
+        return ShieldBridge::canAccessPage(static::class);
+    }
+
+    public static function getNavigationIcon(): string|Htmlable|null
+    {
+        return ThemeSettings::isPhosphorIconsEnabled()
+            ? PhosphorIcons::svg('wrench', 'fi-icon fi-size-lg')
+            : 'heroicon-o-wrench-screwdriver';
     }
 
     public static function getNavigationGroup(): ?string
@@ -59,6 +69,7 @@ class SystemToolsPage extends Page
             'disk_free' => $diskFreeGb,
             'disk_total' => $diskTotalGb,
             'storage_linked' => File::exists(public_path('storage')),
+            'shield_installed' => ShieldBridge::isInstalled(),
         ];
     }
 
@@ -71,6 +82,7 @@ class SystemToolsPage extends Page
             'optimize' => $this->executeCommand('optimize', 'Application config, routes, and events cached.'),
             'storage_link' => $this->executeCommand('storage:link', 'Public storage symlink created.'),
             'flush_awrel' => $this->flushAwrelCache(),
+            'shield_generate' => $this->executeCommand('shield:generate --all', 'Filament Shield permissions generated.'),
             default => null,
         };
     }
@@ -80,13 +92,23 @@ class SystemToolsPage extends Page
      */
     protected function getHeaderActions(): array
     {
-        return [
+        $actions = [
             Action::make('clearAllCaches')
                 ->label('Clear All Caches')
                 ->icon('heroicon-m-sparkles')
                 ->color('primary')
                 ->action(fn () => $this->runArtisanAction('optimize_clear')),
         ];
+
+        if (ShieldBridge::isInstalled()) {
+            $actions[] = Action::make('shieldGenerate')
+                ->label('Sync Shield Permissions')
+                ->icon('heroicon-m-shield-check')
+                ->color('gray')
+                ->action(fn () => $this->runArtisanAction('shield_generate'));
+        }
+
+        return $actions;
     }
 
     private function executeCommand(string $command, string $message): void

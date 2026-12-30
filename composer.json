@@ -27,6 +27,9 @@
         "blade-ui-kit/blade-heroicons": "^2.0",
         "spatie/laravel-package-tools": "^1.16"
     },
+    "suggest": {
+        "bezhansalleh/filament-shield": "Enables visual Roles & Permissions management integrated directly with Awrel pages, widgets, and profile badges."
+    },
     "autoload": {
         "psr-4": {
             "Khoirulaksara\\Awrel\\": "src/"

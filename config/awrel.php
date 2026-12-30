@@ -28,6 +28,14 @@ return [
     'ambient_gradient' => env('AWREL_AMBIENT_GRADIENT', true),
     'saved_table_views' => env('AWREL_SAVED_TABLE_VIEWS', true),
     'pinned_favorites' => env('AWREL_PINNED_FAVORITES', true),
+    'per_user_preferences' => env('AWREL_PER_USER_PREFERENCES', true),
+    'multi_tenant' => env('AWREL_MULTI_TENANT', true),
+    'dashboard_widgets' => env('AWREL_DASHBOARD_WIDGETS', true),
+    'hide_default_widgets' => env('AWREL_HIDE_DEFAULT_WIDGETS', true),
+    'custom_profile_page' => env('AWREL_CUSTOM_PROFILE_PAGE', true),
+    'shield_integration' => env('AWREL_SHIELD_INTEGRATION', true),
+    'shield_super_admin_role' => env('AWREL_SHIELD_SUPER_ADMIN_ROLE', 'super_admin'),
+    'phosphor_icons' => env('AWREL_PHOSPHOR_ICONS', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -36,7 +44,7 @@ return [
     */
     'primary_color' => env('AWREL_PRIMARY_COLOR', '#f59e0b'),
     'font_family' => env('AWREL_FONT_FAMILY', 'Plus Jakarta Sans'),
-    'border_radius' => env('AWREL_BORDER_RADIUS', '2xl'),
+    'border_radius' => env('AWREL_BORDER_RADIUS', 'none'),
     'density' => env('AWREL_DENSITY', 'comfortable'),
     'topbar_style' => env('AWREL_TOPBAR_STYLE', 'glass'),
     'card_style' => env('AWREL_CARD_STYLE', 'elevated'),
@@ -69,6 +77,11 @@ return [
     |--------------------------------------------------------------------------
     */
     'login_layout' => env('AWREL_LOGIN_LAYOUT', 'centered'),
+    'login_gradient' => env('AWREL_LOGIN_GRADIENT', 'none'),
+    'login_headline' => env('AWREL_LOGIN_HEADLINE', null),
+    'login_subtitle' => env('AWREL_LOGIN_SUBTITLE', null),
+    'login_support_text' => env('AWREL_LOGIN_SUPPORT_TEXT', null),
+    'login_support_url' => env('AWREL_LOGIN_SUPPORT_URL', null),
     'login_background_color' => env('AWREL_LOGIN_BG_COLOR', null),
     'login_background_image' => null,
 

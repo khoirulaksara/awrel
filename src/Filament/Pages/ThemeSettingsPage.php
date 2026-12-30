@@ -5,21 +5,25 @@ namespace Khoirulaksara\Awrel\Filament\Pages;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
+use Illuminate\Contracts\Support\Htmlable;
 use Khoirulaksara\Awrel\Helpers\AwrelActivity;
+use Khoirulaksara\Awrel\Helpers\ShieldBridge;
 use Khoirulaksara\Awrel\Helpers\ThemeSettings;
+use Khoirulaksara\Awrel\Services\PhosphorIcons;
 use Livewire\Attributes\On;
 
 class ThemeSettingsPage extends Page implements HasForms
@@ -35,9 +39,16 @@ class ThemeSettingsPage extends Page implements HasForms
     /** @var array<string, mixed>|null */
     public ?array $data = [];
 
-    public static function getNavigationIcon(): ?string
+    public static function canAccess(): bool
     {
-        return 'heroicon-o-adjustments-horizontal';
+        return ShieldBridge::canAccessPage(static::class);
+    }
+
+    public static function getNavigationIcon(): string|Htmlable|null
+    {
+        return ThemeSettings::isPhosphorIconsEnabled()
+            ? PhosphorIcons::svg('sliders', 'fi-icon fi-size-lg')
+            : 'heroicon-o-adjustments-horizontal';
     }
 
     public static function getNavigationGroup(): ?string
@@ -98,337 +109,449 @@ class ThemeSettingsPage extends Page implements HasForms
                 ->tabs([
                     Tab::make('General')
                         ->icon('heroicon-m-cog-6-tooth')
-                        ->columns(2)
                         ->schema([
-                            Toggle::make('favicon_spinner')
-                                ->label('Favicon Spinner')
-                                ->helperText('Show spinner in browser tab while loading.'),
-                            Toggle::make('sticky_table_actions')
-                                ->label('Sticky Table Actions')
-                                ->helperText('Keep table actions column pinned on horizontal scroll.'),
-                            Toggle::make('quick_theme_switcher')
-                                ->label('Topbar Theme Toggle')
-                                ->helperText('Show dark/light toggle button in topbar.')
-                                ->default(true),
-                            Toggle::make('page_transition')
-                                ->label('Page Transition')
-                                ->helperText('Subtle fade when switching pages.')
-                                ->default(true),
-                            Toggle::make('button_submit_loading')
-                                ->label('Button Loading Spinner')
-                                ->helperText('Show spinner on buttons during Livewire requests.')
-                                ->default(true),
-                            Toggle::make('unsaved_changes_guard')
-                                ->label('Unsaved Changes Warning')
-                                ->helperText('Confirm before leaving a modified form.')
-                                ->default(true),
-                            Toggle::make('zen_mode')
-                                ->label('Zen Mode')
-                                ->helperText('Hide sidebar and topbar with Alt+Shift+Z.')
-                                ->default(true),
-                            Toggle::make('keyboard_shortcuts')
-                                ->label('Shortcuts Dialog')
-                                ->helperText('Press ? to view available shortcuts.')
-                                ->default(true),
-                            Toggle::make('scroll_to_top')
-                                ->label('Scroll-to-Top Button')
-                                ->helperText('Show back-to-top button with scroll progress.')
-                                ->default(true),
-                            Toggle::make('offline_banner')
-                                ->label('Offline Banner')
-                                ->helperText('Notify when internet connection drops.')
-                                ->default(true),
-                            Toggle::make('toast_countdown')
-                                ->label('Toast Progress Bar')
-                                ->helperText('Show countdown bar inside notifications.')
-                                ->default(true),
-                            Toggle::make('environment_badge')
-                                ->label('Environment Badge')
-                                ->helperText('Show LOCAL/STAGING badge outside production.')
-                                ->default(true),
-                            Toggle::make('table_striped_rows')
-                                ->label('Striped Table Rows')
-                                ->helperText('Alternate row background color in tables.')
-                                ->default(false),
-                            Toggle::make('table_hover_highlight')
-                                ->label('Table Row Highlight')
-                                ->helperText('Highlight table rows on hover.')
-                                ->default(true),
-                            Toggle::make('click_to_copy_feedback')
-                                ->label('Copy Feedback Pill')
-                                ->helperText('Show "Copied!" tooltip on copyable cells.')
-                                ->default(true),
-                            Toggle::make('floating_customizer')
-                                ->label('Theme Studio Drawer')
-                                ->helperText('Floating theme customizer button on the right edge.')
-                                ->default(true),
-                            Toggle::make('command_palette')
-                                ->label('Command Palette (Ctrl/⌘ + J)')
-                                ->helperText('Quick search for pages, presets, and actions.')
-                                ->default(true),
-                            Toggle::make('ambient_gradient')
-                                ->label('Top Ambient Glow')
-                                ->helperText('Subtle primary radial tint at top of page.')
-                                ->default(true),
-                            Toggle::make('saved_table_views')
-                                ->label('Saved Table Views')
-                                ->helperText('Save filter and sort presets above tables.')
-                                ->default(true),
-                            Toggle::make('pinned_favorites')
-                                ->label('Pinned Favorites & Recent')
-                                ->helperText('Star favorite pages and track recent visits.')
-                                ->default(true),
+                            Section::make('Workspace & Modules')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    Toggle::make('dashboard_widgets')
+                                        ->label('Awrel Dashboard Widgets')
+                                        ->helperText('Show Welcome, Shortcuts, and Recent Activity on Dashboard.')
+                                        ->default(true),
+                                    Toggle::make('hide_default_widgets')
+                                        ->label('Hide Default Filament Widgets')
+                                        ->helperText('Hide Filament Account and Info widgets.')
+                                        ->default(true),
+                                    Toggle::make('custom_profile_page')
+                                        ->label('Custom Profile Page')
+                                        ->helperText('Account, Security, and My Workspace tabs in user profile.')
+                                        ->default(true),
+                                    Toggle::make('per_user_preferences')
+                                        ->label('Per-User Preferences')
+                                        ->helperText('Let each user override density and surfaces for their own account.')
+                                        ->default(true),
+                                    Toggle::make('multi_tenant')
+                                        ->label('Multi-Tenant Theme Scoping')
+                                        ->helperText('Store separate theme settings per tenant when multi-tenancy is active.')
+                                        ->default(true),
+                                    Toggle::make('phosphor_icons')
+                                        ->label('Phosphor Duotone Icons')
+                                        ->helperText('Use built-in Phosphor Duotone icons across Filament UI.')
+                                        ->default(true),
+                                ]),
+                            Section::make('Navigation & Productivity')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    Toggle::make('command_palette')
+                                        ->label('Command Palette (⌘J)')
+                                        ->helperText('Quick search for pages, presets, and actions.')
+                                        ->default(true),
+                                    Toggle::make('floating_customizer')
+                                        ->label('Theme Studio Drawer')
+                                        ->helperText('Floating customizer button on the right edge.')
+                                        ->default(true),
+                                    Toggle::make('pinned_favorites')
+                                        ->label('Pinned Favorites')
+                                        ->helperText('Star pages and keep a recent history list.')
+                                        ->default(true),
+                                    Toggle::make('quick_theme_switcher')
+                                        ->label('Topbar Theme Toggle')
+                                        ->helperText('Light/dark mode button in the topbar.')
+                                        ->default(true),
+                                    Toggle::make('zen_mode')
+                                        ->label('Zen Mode')
+                                        ->helperText('Hide sidebar and topbar with Alt+Shift+Z.')
+                                        ->default(true),
+                                    Toggle::make('keyboard_shortcuts')
+                                        ->label('Shortcuts Dialog')
+                                        ->helperText('Press ? to list keyboard shortcuts.')
+                                        ->default(true),
+                                    Toggle::make('environment_badge')
+                                        ->label('Environment Badge')
+                                        ->helperText('Show LOCAL or STAGING badge outside production.')
+                                        ->default(true),
+                                ]),
+                            Section::make('Tables & Feedback')
+                                ->columns(2)
+                                ->compact()
+                                ->collapsed()
+                                ->schema([
+                                    Toggle::make('saved_table_views')
+                                        ->label('Saved Table Views')
+                                        ->helperText('Save filter and sort presets above tables.')
+                                        ->default(true),
+                                    Toggle::make('sticky_table_actions')
+                                        ->label('Sticky Table Actions')
+                                        ->helperText('Keep row actions pinned during horizontal scroll.'),
+                                    Toggle::make('table_striped_rows')
+                                        ->label('Striped Table Rows')
+                                        ->helperText('Alternate subtle row shading.')
+                                        ->default(false),
+                                    Toggle::make('table_hover_highlight')
+                                        ->label('Table Row Highlight')
+                                        ->helperText('Highlight rows on hover.')
+                                        ->default(true),
+                                    Toggle::make('click_to_copy_feedback')
+                                        ->label('Copy Feedback Pill')
+                                        ->helperText('Show confirmation pill on copyable cells.')
+                                        ->default(true),
+                                    Toggle::make('favicon_spinner')
+                                        ->label('Favicon Spinner')
+                                        ->helperText('Show loading spinner in browser tab during navigation.'),
+                                    Toggle::make('page_transition')
+                                        ->label('Page Transition')
+                                        ->helperText('Subtle fade between pages.')
+                                        ->default(true),
+                                    Toggle::make('button_submit_loading')
+                                        ->label('Button Loading Spinner')
+                                        ->helperText('Show spinner on submit buttons while processing.')
+                                        ->default(true),
+                                    Toggle::make('unsaved_changes_guard')
+                                        ->label('Unsaved Changes Warning')
+                                        ->helperText('Confirm before leaving a modified form.')
+                                        ->default(true),
+                                    Toggle::make('scroll_to_top')
+                                        ->label('Scroll-to-Top Button')
+                                        ->helperText('Back-to-top button with scroll progress.')
+                                        ->default(true),
+                                    Toggle::make('offline_banner')
+                                        ->label('Offline Banner')
+                                        ->helperText('Notify when connection drops.')
+                                        ->default(true),
+                                    Toggle::make('toast_countdown')
+                                        ->label('Toast Progress Bar')
+                                        ->helperText('Countdown bar inside toast notifications.')
+                                        ->default(true),
+                                    Toggle::make('ambient_gradient')
+                                        ->label('Top Ambient Glow')
+                                        ->helperText('Subtle primary tint at top of page.')
+                                        ->default(true),
+                                ]),
+                            Section::make('Access Control (Filament Shield)')
+                                ->columns(2)
+                                ->compact()
+                                ->collapsed()
+                                ->schema([
+                                    Toggle::make('shield_integration')
+                                        ->label('Filament Shield Integration')
+                                        ->helperText('Auto-register Filament Shield when installed and enforce page/widget permissions.')
+                                        ->default(true),
+                                    TextInput::make('shield_super_admin_role')
+                                        ->label('Super Admin Role')
+                                        ->placeholder('super_admin')
+                                        ->default('super_admin')
+                                        ->helperText('Role that bypasses Awrel page and widget permission checks.')
+                                        ->maxLength(64),
+                                ]),
                         ]),
                     Tab::make('Appearance')
                         ->icon('heroicon-m-paint-brush')
-                        ->columns(2)
                         ->schema([
-                            ColorPicker::make('primary_color')
-                                ->label('Primary Color')
-                                ->hex()
-                                ->live()
-                                ->helperText('The main accent color used across the admin panel.')
-                                ->afterStateUpdated(function (?string $state): void {
-                                    $this->dispatchColorSync($state);
-                                }),
-                            Select::make('font_family')
-                                ->label('Font Family')
-                                ->options([
-                                    'Plus Jakarta Sans' => 'Plus Jakarta Sans',
-                                    'Inter' => 'Inter',
-                                    'Instrument Sans' => 'Instrument Sans',
-                                    'DM Sans' => 'DM Sans',
-                                    'Geist' => 'Geist',
-                                    'system-ui' => 'system-ui',
-                                ])
-                                ->native(false)
-                                ->live()
-                                ->helperText('Base font for the admin panel interface.')
-                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', font: $state)),
-                            Select::make('border_radius')
-                                ->label('Border Radius')
-                                ->options([
-                                    'sm' => 'sm (0.375rem)',
-                                    'md' => 'md (0.5rem)',
-                                    'lg' => 'lg (0.75rem)',
-                                    'xl' => 'xl (1rem)',
-                                    '2xl' => '2xl (1.25rem)',
-                                ])
-                                ->native(false)
-                                ->live()
-                                ->default('2xl')
-                                ->helperText('Controls the rounding of cards, buttons, and panels.')
-                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', radius: $state)),
-                            Select::make('density')
-                                ->label('UI Density')
-                                ->options([
-                                    'compact' => 'Compact — Dense data tables & tight spacing',
-                                    'comfortable' => 'Comfortable — Balanced default spacing',
-                                    'spacious' => 'Spacious — Generous breathing room',
-                                ])
-                                ->native(false)
-                                ->live()
-                                ->default('comfortable')
-                                ->helperText('Adjusts padding and rhythm across cards and tables.')
-                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', density: $state)),
-                            Radio::make('topbar_style')
-                                ->label('Topbar Style')
-                                ->options([
-                                    'glass' => 'Glassmorphism (Frosted primary tint)',
-                                    'solid' => 'Solid Primary (High contrast)',
-                                    'minimal' => 'Minimal (Subtle surface blend)',
-                                ])
-                                ->inline(false)
-                                ->live()
-                                ->default('glass')
-                                ->helperText('Visual treatment of the top navigation bar.')
-                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', topbarStyle: $state)),
-                            Radio::make('card_style')
-                                ->label('Card Surface Style')
-                                ->options([
-                                    'elevated' => 'Elevated (Soft shadow + subtle tint)',
-                                    'bordered' => 'Bordered (Crisp flat border)',
-                                    'glass' => 'Glass (Frosted translucent surfaces)',
-                                ])
-                                ->inline(false)
-                                ->live()
-                                ->default('elevated')
-                                ->helperText('Visual style for sections, stats cards, and tables.')
-                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', cardStyle: $state)),
-                            Select::make('sidebar_active_style')
-                                ->label('Sidebar Active Indicator')
-                                ->options([
-                                    'left-bar' => 'Left Accent Bar (Linear / Vercel style)',
-                                    'soft-glow' => 'Soft Gradient Glow',
-                                    'pill' => 'Classic Filled Pill',
-                                ])
-                                ->native(false)
-                                ->live()
-                                ->default('left-bar')
-                                ->helperText('Visual highlight for the active navigation item in the sidebar.')
-                                ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', sidebarActiveStyle: $state)),
+                            Section::make('Color & Typography')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    ColorPicker::make('primary_color')
+                                        ->label('Primary Color')
+                                        ->hex()
+                                        ->live()
+                                        ->afterStateUpdated(function (?string $state): void {
+                                            $this->dispatchColorSync($state);
+                                        }),
+                                    Select::make('font_family')
+                                        ->label('Font Family')
+                                        ->options([
+                                            'Plus Jakarta Sans' => 'Plus Jakarta Sans',
+                                            'Inter' => 'Inter',
+                                            'Instrument Sans' => 'Instrument Sans',
+                                            'DM Sans' => 'DM Sans',
+                                            'Geist' => 'Geist',
+                                            'system-ui' => 'system-ui',
+                                        ])
+                                        ->native(false)
+                                        ->live()
+                                        ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', font: $state)),
+                                    ToggleButtons::make('border_radius')
+                                        ->label('Corner Radius')
+                                        ->options([
+                                            'none' => '0',
+                                            'sm' => 'SM',
+                                            'md' => 'MD',
+                                            'lg' => 'LG',
+                                            'xl' => 'XL',
+                                            '2xl' => '2XL',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->live()
+                                        ->default('none')
+                                        ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', radius: $state)),
+                                    ToggleButtons::make('density')
+                                        ->label('UI Density')
+                                        ->options([
+                                            'compact' => 'Compact',
+                                            'comfortable' => 'Default',
+                                            'spacious' => 'Spacious',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->live()
+                                        ->default('comfortable')
+                                        ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', density: $state)),
+                                ]),
+                            Section::make('Surfaces & Navigation')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    ToggleButtons::make('topbar_style')
+                                        ->label('Topbar Style')
+                                        ->options([
+                                            'glass' => 'Glass',
+                                            'solid' => 'Solid',
+                                            'minimal' => 'Minimal',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->live()
+                                        ->default('glass')
+                                        ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', topbarStyle: $state)),
+                                    ToggleButtons::make('card_style')
+                                        ->label('Card Surface')
+                                        ->options([
+                                            'elevated' => 'Elevated',
+                                            'bordered' => 'Bordered',
+                                            'glass' => 'Glass',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->live()
+                                        ->default('elevated')
+                                        ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', cardStyle: $state)),
+                                    ToggleButtons::make('sidebar_active_style')
+                                        ->label('Sidebar Indicator')
+                                        ->options([
+                                            'left-bar' => 'Left Bar',
+                                            'soft-glow' => 'Soft Glow',
+                                            'pill' => 'Pill',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->live()
+                                        ->default('left-bar')
+                                        ->afterStateUpdated(fn (?string $state) => $this->dispatch('awrel-preview-updated', sidebarActiveStyle: $state)),
+                                ]),
                         ]),
                     Tab::make('Branding')
                         ->icon('heroicon-m-photo')
-                        ->columns(2)
                         ->schema([
-                            TextInput::make('brand_name')
-                                ->label('Brand Name')
-                                ->placeholder('e.g. Acme Dashboard')
-                                ->helperText('Override the Filament panel brand name (leave empty to use app default).')
-                                ->maxLength(100),
-                            Toggle::make('logo_monochrome_topbar')
-                                ->label('Monochrome White Logo on Colored Topbar')
-                                ->helperText('Keep OFF to always preserve your custom logo colors.')
-                                ->default(false),
-                            FileUpload::make('logo_path')
-                                ->label('Logo')
-                                ->directory('awrel')
-                                ->disk('public')
-                                ->image()
-                                ->maxSize(1024)
-                                ->helperText('Upload your own logo to replace the default brand text.')
-                                ->preserveFilenames()
-                                ->panelLayout('integrated'),
-                            FileUpload::make('favicon_path')
-                                ->label('Custom Favicon')
-                                ->directory('awrel')
-                                ->disk('public')
-                                ->image()
-                                ->maxSize(512)
-                                ->helperText('Upload a custom PNG/SVG/ICO favicon for browser tabs.')
-                                ->preserveFilenames()
-                                ->panelLayout('integrated'),
-                            Toggle::make('announcement_enabled')
-                                ->label('Enable Topbar Announcement Banner')
-                                ->helperText('Display a system-wide banner above the navigation bar.')
-                                ->default(false),
-                            Toggle::make('announcement_dismissible')
-                                ->label('Dismissible Banner')
-                                ->helperText('Allow users to dismiss the banner for their current session.')
-                                ->default(true),
-                            TextInput::make('announcement_text')
-                                ->label('Announcement Message')
-                                ->placeholder('e.g. Scheduled maintenance tonight at 23:00 WIB.')
-                                ->maxLength(240)
-                                ->columnSpan(1),
-                            Select::make('announcement_color')
-                                ->label('Banner Color')
-                                ->options([
-                                    'primary' => 'Primary',
-                                    'info' => 'Info (Blue)',
-                                    'success' => 'Success (Emerald)',
-                                    'warning' => 'Warning (Amber)',
-                                    'danger' => 'Danger (Red)',
-                                ])
-                                ->native(false)
-                                ->default('primary'),
-                            TextInput::make('footer_text')
-                                ->label('Footer Text')
-                                ->placeholder('© {year} Your Company.')
-                                ->helperText('Supports {year} placeholder.')
-                                ->columnSpanFull(),
+                            Section::make('Identity')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    TextInput::make('brand_name')
+                                        ->label('Brand Name')
+                                        ->placeholder('Acme Dashboard')
+                                        ->maxLength(100),
+                                    Toggle::make('logo_monochrome_topbar')
+                                        ->label('White Logo on Colored Topbar')
+                                        ->helperText('Keep off to preserve custom logo colors.')
+                                        ->default(false),
+                                    FileUpload::make('logo_path')
+                                        ->label('Logo')
+                                        ->directory('awrel')
+                                        ->disk('public')
+                                        ->image()
+                                        ->maxSize(1024)
+                                        ->preserveFilenames()
+                                        ->panelLayout('integrated'),
+                                    FileUpload::make('favicon_path')
+                                        ->label('Favicon')
+                                        ->directory('awrel')
+                                        ->disk('public')
+                                        ->image()
+                                        ->maxSize(512)
+                                        ->preserveFilenames()
+                                        ->panelLayout('integrated'),
+                                ]),
+                            Section::make('Announcement & Footer')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    Toggle::make('announcement_enabled')
+                                        ->label('Topbar Announcement')
+                                        ->default(false),
+                                    Toggle::make('announcement_dismissible')
+                                        ->label('Dismissible')
+                                        ->default(true),
+                                    TextInput::make('announcement_text')
+                                        ->label('Banner Message')
+                                        ->placeholder('Scheduled maintenance tonight at 23:00 WIB.')
+                                        ->maxLength(240),
+                                    Select::make('announcement_color')
+                                        ->label('Banner Color')
+                                        ->options([
+                                            'primary' => 'Primary',
+                                            'info' => 'Info',
+                                            'success' => 'Success',
+                                            'warning' => 'Warning',
+                                            'danger' => 'Danger',
+                                        ])
+                                        ->native(false)
+                                        ->default('primary'),
+                                    TextInput::make('footer_text')
+                                        ->label('Footer Text')
+                                        ->placeholder('© {year} Your Company.')
+                                        ->helperText('Supports {year} placeholder.')
+                                        ->columnSpanFull(),
+                                ]),
                         ]),
                     Tab::make('Site & SEO')
                         ->icon('heroicon-m-globe-alt')
-                        ->columns(2)
                         ->schema([
-                            TextInput::make('site_tagline')
-                                ->label('Site Tagline')
-                                ->placeholder('Short description of your site')
-                                ->maxLength(160),
-                            TextInput::make('support_email')
-                                ->label('Support Email')
-                                ->email()
-                                ->placeholder('support@example.com')
-                                ->maxLength(120),
-                            TextInput::make('contact_phone')
-                                ->label('Contact Phone')
-                                ->tel()
-                                ->placeholder('+62 812-0000-0000')
-                                ->maxLength(40),
-                            Textarea::make('meta_description')
-                                ->label('Default Meta Description')
-                                ->rows(3)
-                                ->maxLength(320)
-                                ->placeholder('Used for SEO meta tags on public pages.')
-                                ->columnSpanFull(),
+                            Section::make('Metadata & Contact')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    TextInput::make('site_tagline')
+                                        ->label('Site Tagline')
+                                        ->placeholder('Short description of your site')
+                                        ->maxLength(160),
+                                    TextInput::make('support_email')
+                                        ->label('Support Email')
+                                        ->email()
+                                        ->placeholder('support@example.com')
+                                        ->maxLength(120),
+                                    TextInput::make('contact_phone')
+                                        ->label('Contact Phone')
+                                        ->tel()
+                                        ->placeholder('+62 812-0000-0000')
+                                        ->maxLength(40),
+                                    Textarea::make('meta_description')
+                                        ->label('Meta Description')
+                                        ->rows(3)
+                                        ->maxLength(320)
+                                        ->placeholder('Default description for SEO meta tags.')
+                                        ->columnSpanFull(),
+                                ]),
                         ]),
                     Tab::make('Login')
                         ->icon('heroicon-m-lock-closed')
-                        ->columns(2)
                         ->schema([
-                            Radio::make('login_layout')
-                                ->label('Login Page Layout')
-                                ->options([
-                                    'centered' => 'Centered',
-                                    'split' => 'Split',
-                                ])
-                                ->inline(false)
-                                ->default('centered')
-                                ->helperText('Choose between a centered or split layout for the login page.'),
-                            ColorPicker::make('login_background_color')
-                                ->label('Login Background Color')
-                                ->hex()
-                                ->nullable()
-                                ->helperText('Set a background color for the login page.'),
-                            FileUpload::make('login_background_image')
-                                ->label('Login Background Image')
-                                ->directory('awrel/login')
-                                ->disk('public')
-                                ->image()
-                                ->maxSize(2048)
-                                ->helperText('Upload a background image for the login page.')
-                                ->preserveFilenames()
-                                ->panelLayout('integrated')
-                                ->columnSpanFull(),
+                            Section::make('Layout & Backdrop')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    ToggleButtons::make('login_layout')
+                                        ->label('Layout')
+                                        ->options([
+                                            'centered' => 'Centered',
+                                            'glass' => 'Glass',
+                                            'split' => 'Split',
+                                            'minimal' => 'Minimal',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->default('centered'),
+                                    Select::make('login_gradient')
+                                        ->label('Background Gradient')
+                                        ->options([
+                                            'none' => 'None',
+                                            'mesh' => 'Primary Mesh',
+                                            'aurora' => 'Aurora Dark',
+                                            'midnight' => 'Midnight Slate',
+                                            'sunset' => 'Warm Sunset',
+                                        ])
+                                        ->native(false)
+                                        ->default('none'),
+                                    ColorPicker::make('login_background_color')
+                                        ->label('Background Color')
+                                        ->hex()
+                                        ->nullable(),
+                                    FileUpload::make('login_background_image')
+                                        ->label('Background Image')
+                                        ->directory('awrel/login')
+                                        ->disk('public')
+                                        ->image()
+                                        ->maxSize(2048)
+                                        ->preserveFilenames()
+                                        ->panelLayout('integrated'),
+                                ]),
+                            Section::make('Copy & Help Link')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    TextInput::make('login_headline')
+                                        ->label('Headline')
+                                        ->placeholder('Welcome back')
+                                        ->maxLength(120),
+                                    TextInput::make('login_subtitle')
+                                        ->label('Subtitle')
+                                        ->placeholder('Sign in to your account.')
+                                        ->maxLength(200),
+                                    TextInput::make('login_support_text')
+                                        ->label('Help Link Text')
+                                        ->placeholder('Need help? Contact support')
+                                        ->maxLength(120),
+                                    TextInput::make('login_support_url')
+                                        ->label('Help Link URL')
+                                        ->placeholder('https://example.com/support')
+                                        ->maxLength(240),
+                                ]),
                         ]),
                     Tab::make('Layout')
                         ->icon('heroicon-m-view-columns')
-                        ->columns(2)
                         ->schema([
-                            Radio::make('layout_variant')
-                                ->label('Layout Variant')
-                                ->options([
-                                    'sidebar' => 'Sidebar',
-                                    'horizontal' => 'Horizontal',
-                                ])
-                                ->inline(false)
-                                ->default('sidebar')
-                                ->helperText('Choose between a sidebar or horizontal navigation layout.'),
-                            Toggle::make('boxed_layout')
-                                ->label('Boxed Layout')
-                                ->helperText('Apply a boxed layout to the main content area.'),
-                            Radio::make('sidebar_position')
-                                ->label('Sidebar Position')
-                                ->options([
-                                    'left' => 'Left',
-                                    'right' => 'Right',
-                                ])
-                                ->inline(false)
-                                ->default('left')
-                                ->helperText('Set the position of the sidebar (left or right).'),
-                            TextInput::make('sidebar_width')
-                                ->label('Sidebar Width')
-                                ->numeric()
-                                ->suffix('px')
-                                ->minValue(180)
-                                ->maxValue(400)
-                                ->default(256)
-                                ->live(onBlur: true)
-                                ->helperText('Adjust the sidebar width (180px — 400px).')
-                                ->afterStateUpdated(fn ($state) => $this->dispatch('awrel-preview-updated', sidebarWidth: (int) $state)),
+                            Section::make('Navigation & Width')
+                                ->columns(2)
+                                ->compact()
+                                ->schema([
+                                    ToggleButtons::make('layout_variant')
+                                        ->label('Navigation')
+                                        ->options([
+                                            'sidebar' => 'Sidebar',
+                                            'horizontal' => 'Topbar',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->default('sidebar'),
+                                    ToggleButtons::make('sidebar_position')
+                                        ->label('Sidebar Position')
+                                        ->options([
+                                            'left' => 'Left',
+                                            'right' => 'Right',
+                                        ])
+                                        ->inline()
+                                        ->grouped()
+                                        ->default('left'),
+                                    TextInput::make('sidebar_width')
+                                        ->label('Sidebar Width')
+                                        ->numeric()
+                                        ->suffix('px')
+                                        ->minValue(180)
+                                        ->maxValue(400)
+                                        ->default(256)
+                                        ->live(onBlur: true)
+                                        ->afterStateUpdated(fn ($state) => $this->dispatch('awrel-preview-updated', sidebarWidth: (int) $state)),
+                                    Toggle::make('boxed_layout')
+                                        ->label('Boxed Content')
+                                        ->helperText('Center main content within a max-width container.'),
+                                ]),
                         ]),
                     Tab::make('Advanced')
                         ->icon('heroicon-m-code-bracket')
                         ->schema([
-                            Textarea::make('custom_css')
-                                ->label('Custom CSS')
-                                ->rows(10)
-                                ->placeholder("/* Example: */\n.fi-header-heading { letter-spacing: -0.025em; }")
-                                ->helperText('Inject custom CSS directly into the panel <head> without running a Vite build.')
-                                ->extraInputAttributes(['style' => 'font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem;'])
-                                ->columnSpanFull(),
+                            Section::make('Custom CSS')
+                                ->compact()
+                                ->schema([
+                                    Textarea::make('custom_css')
+                                        ->hiddenLabel()
+                                        ->rows(10)
+                                        ->placeholder("/* Example: */\n.fi-header-heading { letter-spacing: -0.02em; }")
+                                        ->helperText('Injected directly into <head> without running Vite.')
+                                        ->extraInputAttributes(['style' => 'font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem;'])
+                                        ->columnSpanFull(),
+                                ]),
                         ]),
                 ])
                 ->columnSpanFull(),

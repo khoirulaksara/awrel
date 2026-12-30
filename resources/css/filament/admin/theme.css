@@ -490,14 +490,43 @@ html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-topbar-group-toggl
 
 html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-icon-btn,
 html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-logo,
-html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-user-menu button span,
+html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-user-menu > .fi-dropdown-trigger button span,
 html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-icon-btn,
 html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-logo,
-html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-user-menu button span,
+html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-user-menu > .fi-dropdown-trigger button span,
 html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-icon-btn,
 html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-logo,
-html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-user-menu button span {
+html:not(.dark):not([data-awrel-topbar-style]) .fi-topbar .fi-user-menu > .fi-dropdown-trigger button span {
     color: rgba(255, 255, 255, 0.95) !important;
+}
+
+/* Keep dropdown panels inside colored topbars readable in light mode */
+html:not(.dark) .fi-topbar .fi-dropdown-panel,
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-dropdown-list-item,
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-dropdown-list-item span,
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-dropdown-list-item-icon,
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-icon-btn,
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-theme-switcher-btn,
+html:not(.dark) .fi-topbar .fi-dropdown-panel button,
+html:not(.dark) .fi-topbar .fi-dropdown-panel button span {
+    color: #374151 !important;
+}
+
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-icon-btn:hover,
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-theme-switcher-btn:hover,
+html:not(.dark) .fi-topbar .fi-dropdown-panel .fi-theme-switcher-btn.fi-active {
+    color: var(--color-primary-600, #111827) !important;
+}
+
+/* Prevent sibling glass/elevated sections from overlapping open ColorPicker or Select popovers */
+html[data-awrel-theme] .fi-section {
+    overflow: visible !important;
+}
+
+html[data-awrel-theme] .fi-section:focus-within,
+html[data-awrel-theme] .fi-section:has(.fi-fo-color-picker-panel:not([style*="display: none"])) {
+    position: relative;
+    z-index: 30;
 }
 
 /* Position sidebar toggle button after logo */
@@ -2174,6 +2203,527 @@ html[data-awrel-theme] #nprogress .bar {
 
 html[data-awrel-theme] #nprogress .peg {
     box-shadow: 0 0 8px var(--color-primary-500, #f59e0b), 0 0 4px var(--color-primary-500, #f59e0b) !important;
+}
+
+/* ═══════════════════════════════════════════════
+   11B. AWREL DASHBOARD WIDGET PACK, PROFILE & PHOSPHOR ICONS
+   ═══════════════════════════════════════════════ */
+
+html[data-awrel-theme] .awrel-ph-icon-xs {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex-shrink: 0;
+}
+
+html[data-awrel-theme] .awrel-ph-icon-sm {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+}
+
+html[data-awrel-theme] .awrel-ph-icon-md {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex-shrink: 0;
+}
+
+html[data-awrel-theme] .awrel-w-stretch {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+html[data-awrel-theme] .awrel-w-stretch > .awrel-w-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Workspace Welcome Strip — flat architectural surface, single primary left rule */
+html[data-awrel-theme] .awrel-w-welcome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    padding: 1.15rem 1.35rem;
+    border-radius: var(--awrel-border-radius, 0.75rem);
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-left: 3px solid var(--color-primary-500, #f59e0b);
+}
+
+html[data-awrel-theme].dark .awrel-w-welcome {
+    background: #111827;
+    border-color: rgba(255, 255, 255, 0.09);
+    border-left-color: var(--color-primary-500, #f59e0b);
+}
+
+html[data-awrel-theme] .awrel-w-welcome-left {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    min-width: 0;
+}
+
+html[data-awrel-theme] .awrel-w-welcome-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+}
+
+html[data-awrel-theme] .awrel-w-date {
+    font-size: 0.8rem;
+    color: var(--color-gray-500, #64748b);
+    font-variant-numeric: tabular-nums;
+}
+
+html[data-awrel-theme] .awrel-w-avatar {
+    flex-shrink: 0;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: min(var(--awrel-border-radius, 0.5rem), 0.65rem);
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #ffffff;
+    background: var(--color-primary-600, #d97706);
+}
+
+html[data-awrel-theme] .awrel-w-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+html[data-awrel-theme] .awrel-w-tenant-pill {
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 0.12rem 0.5rem;
+    border-radius: min(var(--awrel-border-radius, 0.375rem), 0.375rem);
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    color: var(--color-gray-600, #475569);
+}
+
+html[data-awrel-theme].dark .awrel-w-tenant-pill {
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--color-gray-300, #cbd5e1);
+}
+
+html[data-awrel-theme] .awrel-w-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+}
+
+html[data-awrel-theme] .awrel-w-subtitle {
+    margin: 0.15rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-gray-500, #64748b);
+}
+
+html[data-awrel-theme] .awrel-w-welcome-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+html[data-awrel-theme] .awrel-w-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: min(var(--awrel-border-radius, 0.5rem), 0.5rem);
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+html[data-awrel-theme] .awrel-w-btn-secondary {
+    background: var(--color-primary-600, #d97706);
+    color: #ffffff;
+    border: 1px solid transparent;
+}
+
+html[data-awrel-theme] .awrel-w-btn-secondary:hover {
+    background: var(--color-primary-700, #b45309);
+}
+
+html[data-awrel-theme] .awrel-w-btn-ghost {
+    background: transparent;
+    color: var(--color-gray-700, #334155);
+    border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+html[data-awrel-theme].dark .awrel-w-btn-ghost {
+    color: var(--color-gray-200, #e2e8f0);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-awrel-theme] .awrel-w-btn-ghost:hover {
+    background: rgba(15, 23, 42, 0.04);
+}
+
+html[data-awrel-theme].dark .awrel-w-btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+/* Crisp Hairline Panel Cards (Shortcuts & Activity) */
+html[data-awrel-theme] .awrel-w-card {
+    padding: 1.15rem 1.25rem;
+    border-radius: var(--awrel-border-radius, 0.75rem);
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+}
+
+html[data-awrel-theme].dark .awrel-w-card {
+    background: #111827;
+    border-color: rgba(255, 255, 255, 0.09);
+}
+
+html[data-awrel-theme] .awrel-w-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+html[data-awrel-theme].dark .awrel-w-card-header {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-awrel-theme] .awrel-w-card-heading-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+html[data-awrel-theme] .awrel-w-header-icon {
+    display: inline-flex;
+    color: var(--color-primary-600, #d97706);
+}
+
+html[data-awrel-theme].dark .awrel-w-header-icon {
+    color: var(--color-primary-400, #fbbf24);
+}
+
+html[data-awrel-theme] .awrel-w-card-title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+html[data-awrel-theme] .awrel-w-cmd-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.5rem;
+    border-radius: min(var(--awrel-border-radius, 0.375rem), 0.375rem);
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    background: transparent;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--color-gray-600, #475569);
+    transition: border-color 140ms ease, color 140ms ease;
+}
+
+html[data-awrel-theme].dark .awrel-w-cmd-chip {
+    border-color: rgba(255, 255, 255, 0.14);
+    color: var(--color-gray-300, #cbd5e1);
+}
+
+html[data-awrel-theme] .awrel-w-cmd-chip:hover {
+    border-color: var(--color-primary-500, #f59e0b);
+    color: var(--color-primary-600, #d97706);
+}
+
+html[data-awrel-theme] .awrel-w-view-all {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--color-primary-600, #d97706);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+html[data-awrel-theme].dark .awrel-w-view-all {
+    color: var(--color-primary-400, #fbbf24);
+}
+
+html[data-awrel-theme] .awrel-w-view-all:hover {
+    text-decoration: underline;
+}
+
+html[data-awrel-theme] .awrel-w-links-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+@media (max-width: 640px) {
+    html[data-awrel-theme] .awrel-w-links-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+html[data-awrel-theme] .awrel-w-link-tile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: min(var(--awrel-border-radius, 0.5rem), 0.5rem);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: transparent;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+html[data-awrel-theme].dark .awrel-w-link-tile {
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-awrel-theme] .awrel-w-link-tile:hover {
+    border-color: var(--color-primary-500, #f59e0b);
+    background: color-mix(in srgb, var(--color-primary-500, #f59e0b) 6%, transparent);
+}
+
+html[data-awrel-theme] .awrel-w-link-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+html[data-awrel-theme] .awrel-w-link-label {
+    font-size: 0.84rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+html[data-awrel-theme] .awrel-w-link-group {
+    font-size: 0.72rem;
+    color: var(--color-gray-500, #64748b);
+}
+
+html[data-awrel-theme] .awrel-w-link-arrow {
+    color: var(--color-gray-400, #94a3b8);
+    display: inline-flex;
+    transition: color 140ms ease;
+}
+
+html[data-awrel-theme] .awrel-w-link-tile:hover .awrel-w-link-arrow {
+    color: var(--color-primary-600, #d97706);
+}
+
+html[data-awrel-theme] .awrel-w-activity-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+html[data-awrel-theme] .awrel-w-activity-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+html[data-awrel-theme].dark .awrel-w-activity-item {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+html[data-awrel-theme] .awrel-w-activity-item:first-child {
+    padding-top: 0;
+}
+
+html[data-awrel-theme] .awrel-w-activity-item:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+html[data-awrel-theme] .awrel-w-activity-main {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1;
+}
+
+html[data-awrel-theme] .awrel-w-event-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 500;
+    padding: 0.12rem 0.45rem;
+    border-radius: min(var(--awrel-border-radius, 0.375rem), 0.375rem);
+    background: rgba(15, 23, 42, 0.05);
+    color: var(--color-gray-700, #334155);
+}
+
+html[data-awrel-theme].dark .awrel-w-event-badge {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--color-gray-200, #e2e8f0);
+}
+
+html[data-awrel-theme] .awrel-w-activity-desc {
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+html[data-awrel-theme] .awrel-w-activity-time {
+    font-size: 0.74rem;
+    color: var(--color-gray-500, #64748b);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+html[data-awrel-theme] .awrel-w-empty {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--color-gray-500, #64748b);
+}
+
+/* Login Page Builder intro & support footer */
+html[data-awrel-theme] .awrel-login-intro {
+    text-align: center;
+    margin-bottom: 1.25rem;
+}
+
+html[data-awrel-theme] .awrel-login-headline {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+html[data-awrel-theme] .awrel-login-subtitle {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: var(--color-gray-500, #64748b);
+}
+
+html[data-awrel-theme] .awrel-login-support {
+    margin-top: 1.25rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--color-gray-500, #64748b);
+}
+
+html[data-awrel-theme] .awrel-login-support a {
+    color: var(--color-primary-600, #d97706);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+html[data-awrel-theme].dark .awrel-login-support a {
+    color: var(--color-primary-400, #fbbf24);
+}
+
+html[data-awrel-theme] .awrel-login-support a:hover {
+    text-decoration: underline;
+}
+
+/* Custom Profile Page */
+html[data-awrel-theme] .awrel-profile-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    max-width: 64rem;
+}
+
+html[data-awrel-theme] .awrel-profile-form .fi-fo-field-wrp-label {
+    margin-bottom: 0.35rem;
+}
+
+html[data-awrel-theme] .awrel-profile-form .filepond--root {
+    margin-bottom: 0;
+}
+
+html[data-awrel-theme] .awrel-profile-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.4rem;
+    border-radius: var(--awrel-border-radius, 0.75rem);
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-left: 3px solid var(--color-primary-500, #f59e0b);
+}
+
+html[data-awrel-theme].dark .awrel-profile-header {
+    background: #111827;
+    border-color: rgba(255, 255, 255, 0.09);
+    border-left-color: var(--color-primary-500, #f59e0b);
+}
+
+html[data-awrel-theme] .awrel-profile-identity {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+html[data-awrel-theme] .awrel-profile-name-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+html[data-awrel-theme] .awrel-profile-avatar-img {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: min(var(--awrel-border-radius, 0.5rem), 0.65rem);
+    object-fit: cover;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    flex-shrink: 0;
+}
+
+html[data-awrel-theme] .awrel-profile-avatar-lg {
+    width: 3.4rem;
+    height: 3.4rem;
+    font-size: 1.15rem;
+}
+
+html[data-awrel-theme] .awrel-profile-roles {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+html[data-awrel-theme] .awrel-profile-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+html[data-awrel-theme] .awrel-profile-actions {
+    display: flex;
+    justify-content: flex-end;
 }
 
 /* ═══════════════════════════════════════════════

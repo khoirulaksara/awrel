@@ -5,8 +5,12 @@ namespace Khoirulaksara\Awrel\Filament\Pages;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\File;
 use Khoirulaksara\Awrel\Helpers\AwrelActivity;
+use Khoirulaksara\Awrel\Helpers\ShieldBridge;
+use Khoirulaksara\Awrel\Helpers\ThemeSettings;
+use Khoirulaksara\Awrel\Services\PhosphorIcons;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class LogViewerPage extends Page
@@ -29,9 +33,16 @@ class LogViewerPage extends Page
 
     public string $search = '';
 
-    public static function getNavigationIcon(): ?string
+    public static function canAccess(): bool
     {
-        return 'heroicon-o-document-magnifying-glass';
+        return ShieldBridge::canAccessPage(static::class);
+    }
+
+    public static function getNavigationIcon(): string|Htmlable|null
+    {
+        return ThemeSettings::isPhosphorIconsEnabled()
+            ? PhosphorIcons::svg('terminal', 'fi-icon fi-size-lg')
+            : 'heroicon-o-document-magnifying-glass';
     }
 
     public static function getNavigationGroup(): ?string
