@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-accent="amber" data-radius="0px">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Awrel — Panel-Scoped Theme & Admin Toolkit for Filament v5</title>
+    <meta name="description" content="Panel-scoped theme, Phosphor Duotone icons, custom profile, dashboard widgets, and admin utilities for Filament v5 and Laravel 11.28+ / 12 / 13." />
+    <link rel="icon" type="image/svg+xml" href="logo-awrel.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --bg: #fafafa;
+            --surface: #ffffff;
+            --surface-muted: #f4f4f5;
+            --ink: #09090b;
+            --ink-muted: #52525b;
+            --ink-subtle: #71717a;
+            --border: #e4e4e7;
+            --border-strong: #d4d4d8;
+            --accent: #d97706;
+            --accent-fg: #ffffff;
+            --accent-tint: rgba(217, 119, 6, 0.08);
+            --preview-radius: 0px;
+            --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+            --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
+        html[data-theme="dark"] {
+            --bg: #09090b;
+            --surface: #111114;
+            --surface-muted: #18181b;
+            --ink: #f4f4f5;
+            --ink-muted: #a1a1aa;
+            --ink-subtle: #71717a;
+            --border: #27272a;
+            --border-strong: #3f3f46;
+            --accent-tint: rgba(217, 119, 6, 0.14);
+        }
+
+        html[data-accent="zinc"] {
+            --accent: #18181b;
+            --accent-fg: #ffffff;
+            --accent-tint: rgba(24, 24, 27, 0.08);
+        }
+        html[data-theme="dark"][data-accent="zinc"] {
+            --accent: #f4f4f5;
+            --accent-fg: #09090b;
+            --accent-tint: rgba(244, 244, 245, 0.1);
+        }
+        html[data-accent="indigo"] {
+            --accent: #4f46e5;
+            --accent-fg: #ffffff;
+            --accent-tint: rgba(79, 70, 229, 0.1);
+        }
+        html[data-accent="emerald"] {
+            --accent: #059669;
+            --accent-fg: #ffffff;
+            --accent-tint: rgba(5, 150, 105, 0.1);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: var(--font-sans);
+            font-size: 15px;
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        button {
+            font: inherit;
+            color: inherit;
+            cursor: pointer;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .wrap {
+            max-width: 1140px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Top navigation */
+        .nav {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: color-mix(in srgb, var(--bg) 88%, transparent);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+            gap: 20px;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 15px;
+            letter-spacing: -0.015em;
+        }
+
+        .brand img {
+            height: 24px;
+            width: auto;
+            display: block;
+        }
+
+        .brand-ver {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            padding: 2px 6px;
+            border: 1px solid var(--border);
+            color: var(--ink-muted);
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            font-size: 14px;
+            color: var(--ink-muted);
+        }
+
+        .nav-links a:hover {
+            color: var(--ink);
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--ink-muted);
+            transition: border-color 140ms ease, color 140ms ease;
+        }
+
+        .icon-btn:hover {
+            border-color: var(--border-strong);
+            color: var(--ink);
+        }
+
+        .nav-cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 34px;
+            padding: 0 12px;
+            font-size: 13px;
+            font-weight: 500;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            transition: border-color 140ms ease;
+        }
+
+        .nav-cta:hover {
+            border-color: var(--border-strong);
+        }
+
+        /* Hero */
+        .hero {
+            padding: 64px 0 56px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+            gap: 48px;
+            align-items: center;
+        }
+
+        .hero h1 {
+            margin: 0;
+            font-size: clamp(30px, 4vw, 44px);
+            font-weight: 600;
+            line-height: 1.12;
+            letter-spacing: -0.03em;
+            max-width: 18ch;
+        }
+
+        .hero-copy {
+            margin: 18px 0 0;
+            color: var(--ink-muted);
+            font-size: 16px;
+            max-width: 48ch;
+        }
+
+        .install-bar {
+            margin-top: 28px;
+            display: flex;
+            align-items: stretch;
+            max-width: 440px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface);
+        }
+
+        .install-bar code {
+            flex: 1;
+            padding: 11px 14px;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow-x: auto;
+        }
+
+        .install-copy-btn {
+            padding: 0 14px;
+            border: none;
+            border-left: 1px solid var(--border);
+            background: var(--surface-muted);
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--ink);
+            transition: background-color 140ms ease;
+        }
+
+        .install-copy-btn:hover {
+            background: var(--border);
+        }
+
+        .hero-actions {
+            margin-top: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            height: 38px;
+            padding: 0 16px;
+            font-size: 14px;
+            font-weight: 500;
+            background: var(--accent);
+            color: var(--accent-fg);
+            border: 1px solid transparent;
+            transition: opacity 140ms ease;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            height: 38px;
+            padding: 0 16px;
+            font-size: 14px;
+            font-weight: 500;
+            background: var(--surface);
+            color: var(--ink);
+            border: 1px solid var(--border-strong);
+            transition: background-color 140ms ease;
+        }
+
+        .btn-secondary:hover {
+            background: var(--surface-muted);
+        }
+
+        .spec-list {
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 28px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--ink-subtle);
+        }
+
+        /* Interactive Live Preview Frame */
+        .preview-frame {
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface-muted);
+            font-size: 12px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .swatch {
+            width: 18px;
+            height: 18px;
+            border: 1px solid rgba(0, 0, 0, 0.2);
+            padding: 0;
+        }
+
+        .swatch.is-active {
+            outline: 2px solid var(--ink);
+            outline-offset: 2px;
+        }
+
+        .seg-btn {
+            padding: 3px 8px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--ink-muted);
+        }
+
+        .seg-btn.is-active {
+            background: var(--accent);
+            color: var(--accent-fg);
+            border-color: var(--accent);
+        }
+
+        .mini-app {
+            display: grid;
+            grid-template-columns: 148px 1fr;
+            min-height: 300px;
+            background: var(--bg);
+        }
+
+        .mini-sidebar {
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .mini-brand {
+            font-weight: 600;
+            font-size: 13px;
+            padding: 4px 8px 12px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 6px;
+        }
+
+        .mini-nav-item {
+            font-size: 12px;
+            padding: 6px 8px;
+            color: var(--ink-muted);
+            border-radius: var(--preview-radius);
+            border-left: 2px solid transparent;
+        }
+
+        .mini-nav-item.is-active {
+            color: var(--ink);
+            font-weight: 500;
+            background: var(--accent-tint);
+            border-left-color: var(--accent);
+        }
+
+        .mini-main {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mini-welcome {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            border-radius: var(--preview-radius);
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .mini-welcome strong {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .mini-welcome span {
+            font-size: 11px;
+            color: var(--ink-subtle);
+        }
+
+        .mini-btn {
+            font-size: 11px;
+            font-weight: 500;
+            padding: 4px 9px;
+            background: var(--accent);
+            color: var(--accent-fg);
+            border-radius: var(--preview-radius);
+        }
+
+        .mini-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .mini-stat {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--preview-radius);
+            padding: 9px 10px;
+        }
+
+        .mini-stat-label {
+            font-size: 10.5px;
+            color: var(--ink-subtle);
+        }
+
+        .mini-stat-val {
+            margin-top: 2px;
+            font-size: 15px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mini-table {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--preview-radius);
+            overflow: hidden;
+            font-size: 11.5px;
+        }
+
+        .mini-row {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr auto;
+            gap: 8px;
+            padding: 7px 10px;
+            border-bottom: 1px solid var(--border);
+            align-items: center;
+        }
+
+        .mini-row:last-child {
+            border-bottom: none;
+        }
+
+        .mini-row-head {
+            background: var(--surface-muted);
+            font-size: 10.5px;
+            font-weight: 500;
+            color: var(--ink-subtle);
+        }
+
+        .mini-pill {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            padding: 2px 6px;
+            background: var(--accent-tint);
+            color: var(--accent);
+            border-radius: var(--preview-radius);
+        }
+
+        /* Sections */
+        .section {
+            padding: 64px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .section-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .section-head h2 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        .section-head p {
+            margin: 6px 0 0;
+            color: var(--ink-muted);
+            max-width: 56ch;
+        }
+
+        /* Hairline Architectural Feature Grid (shared 1px borders) */
+        .ledger-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            border-top: 1px solid var(--border);
+            border-left: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        .ledger-cell {
+            padding: 24px;
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .ledger-icon {
+            width: 22px;
+            height: 22px;
+            color: var(--accent);
+        }
+
+        .ledger-cell h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .ledger-cell p {
+            margin: 0;
+            font-size: 13.5px;
+            color: var(--ink-muted);
+            line-height: 1.55;
+        }
+
+        /* Code & Integration section */
+        .code-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .code-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .code-card-head {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--surface-muted);
+        }
+
+        .code-card-head span {
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .code-card-head code {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--ink-subtle);
+        }
+
+        .code-card pre {
+            margin: 0;
+            padding: 16px;
+            overflow-x: auto;
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: var(--ink);
+        }
+
+        /* Comparison / Isolation table */
+        .spec-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            font-size: 14px;
+        }
+
+        .spec-table th,
+        .spec-table td {
+            text-align: left;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .spec-table th {
+            background: var(--surface-muted);
+            font-weight: 500;
+            font-size: 12.5px;
+            color: var(--ink-muted);
+        }
+
+        .spec-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .spec-table code {
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+        }
+
+        /* Footer */
+        .footer {
+            padding: 32px 0;
+            font-size: 13px;
+            color: var(--ink-subtle);
+        }
+
+        .footer-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .footer-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .footer-links a:hover {
+            color: var(--ink);
+        }
+
+        @media (max-width: 960px) {
+            .hero-grid,
+            .code-grid {
+                grid-template-columns: 1fr;
+            }
+            .ledger-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 640px) {
+            .nav-links {
+                display: none;
+            }
+            .ledger-grid {
+                grid-template-columns: 1fr;
+            }
+            .mini-app {
+                grid-template-columns: 1fr;
+            }
+            .mini-sidebar {
+                display: none;
+            }
+            .hero {
+                padding: 40px 0;
+            }
+            .section {
+                padding: 44px 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+            * {
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="nav">
+        <div class="wrap nav-inner">
+            <a href="#" class="brand">
+                <img src="logo-awrel.svg" alt="Awrel" />
+                <span>Awrel</span>
+                <span class="brand-ver">v1.8.0</span>
+            </a>
+
+            <nav class="nav-links" aria-label="Primary">
+                <a href="#features">Features</a>
+                <a href="#install">Install</a>
+                <a href="#multi-panel">Multi-Panel</a>
+                <a href="https://github.com/khoirulaksara/awrel/blob/main/CHANGELOG.md">Changelog</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle color mode" title="Toggle light / dark mode">
+                    <svg viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true">
+                        <path d="M216.71,152.62A96.08,96.08,0,0,1,103.38,39.29a96,96,0,1,0,113.33,113.33Z" opacity="0.2"/>
+                        <path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/>
+                    </svg>
+                </button>
+                <a href="https://github.com/khoirulaksara/awrel" class="nav-cta">GitHub</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="wrap hero-grid">
+                <div>
+                    <h1>Panel-scoped theme and admin toolkit for Filament v5.</h1>
+                    <p class="hero-copy">
+                        Scoped CSS, Phosphor Duotone icons, custom profile, dashboard widgets, and admin utilities in one package. Isolated per panel with zero bleed into other panels or theme switchers.
+                    </p>
+
+                    <div class="install-bar">
+                        <code id="installCmd">composer require khoirulaksara/awrel</code>
+                        <button type="button" class="install-copy-btn" id="copyBtn">Copy</button>
+                    </div>
+
+                    <div class="hero-actions">
+                        <a href="#install" class="btn-primary">Get started</a>
+                        <a href="https://packagist.org/packages/khoirulaksara/awrel" class="btn-secondary">Packagist</a>
+                    </div>
+
+                    <div class="spec-list">
+                        <span>Laravel 11.28+ / 12 / 13</span>
+                        <span>Filament 5.x</span>
+                        <span>Livewire 4</span>
+                        <span>PHP 8.2+</span>
+                        <span>MIT License</span>
+                    </div>
+                </div>
+
+                <div class="preview-frame" aria-label="Interactive Awrel theme preview">
+                    <div class="preview-controls">
+                        <div class="control-group" role="group" aria-label="Accent preset">
+                            <button type="button" class="swatch is-active" data-set-accent="amber" style="background:#d97706" aria-label="Awrel Amber"></button>
+                            <button type="button" class="swatch" data-set-accent="zinc" style="background:#18181b" aria-label="Next.js Minimal"></button>
+                            <button type="button" class="swatch" data-set-accent="indigo" style="background:#4f46e5" aria-label="Midnight Indigo"></button>
+                            <button type="button" class="swatch" data-set-accent="emerald" style="background:#059669" aria-label="Emerald"></button>
+                        </div>
+                        <div class="control-group" role="group" aria-label="Corner radius">
+                            <button type="button" class="seg-btn is-active" data-set-radius="0px">0px</button>
+                            <button type="button" class="seg-btn" data-set-radius="6px">SM</button>
+                            <button type="button" class="seg-btn" data-set-radius="12px">LG</button>
+                        </div>
+                    </div>
+
+                    <div class="mini-app">
+                        <aside class="mini-sidebar">
+                            <div class="mini-brand">Acme Admin</div>
+                            <div class="mini-nav-item is-active">Dashboard</div>
+                            <div class="mini-nav-item">Products</div>
+                            <div class="mini-nav-item">Activity Logs</div>
+                            <div class="mini-nav-item">Log Viewer</div>
+                            <div class="mini-nav-item">Theme Settings</div>
+                        </aside>
+                        <div class="mini-main">
+                            <div class="mini-welcome">
+                                <div>
+                                    <strong>Good morning, Admin</strong>
+                                    <span>admin@acme.test</span>
+                                </div>
+                                <span class="mini-btn">Settings</span>
+                            </div>
+
+                            <div class="mini-stats">
+                                <div class="mini-stat">
+                                    <div class="mini-stat-label">Orders</div>
+                                    <div class="mini-stat-val">1,482</div>
+                                </div>
+                                <div class="mini-stat">
+                                    <div class="mini-stat-label">Active users</div>
+                                    <div class="mini-stat-val">318</div>
+                                </div>
+                                <div class="mini-stat">
+                                    <div class="mini-stat-label">Uptime</div>
+                                    <div class="mini-stat-val">99.98%</div>
+                                </div>
+                            </div>
+
+                            <div class="mini-table">
+                                <div class="mini-row mini-row-head">
+                                    <span>Event</span>
+                                    <span>Actor</span>
+                                    <span>Status</span>
+                                </div>
+                                <div class="mini-row">
+                                    <span>theme.saved</span>
+                                    <span>Admin</span>
+                                    <span class="mini-pill">2m ago</span>
+                                </div>
+                                <div class="mini-row">
+                                    <span>auth.login</span>
+                                    <span>Rina</span>
+                                    <span class="mini-pill">14m ago</span>
+                                </div>
+                                <div class="mini-row">
+                                    <span>table.view_saved</span>
+                                    <span>Budi</span>
+                                    <span class="mini-pill">1h ago</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="features" class="section">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <h2>What ships out of the box</h2>
+                        <p>Everything runs inside Filament v5 without modifying your Vite pipeline or adding external icon libraries.</p>
+                    </div>
+                </div>
+
+                <div class="ledger-grid">
+                    <article class="ledger-cell">
+                        <svg class="ledger-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path d="M128,192a24,24,0,1,1-24-24A24,24,0,0,1,128,192ZM168,64a24,24,0,1,0,24,24A24,24,0,0,0,168,64Z" opacity="0.2"/>
+                            <path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/>
+                        </svg>
+                        <h3>Panel-scoped isolation</h3>
+                        <p>Assets, hooks, and table rules register inside <code>AwrelPlugin::boot()</code> and scope under <code>html[data-awrel-theme]</code>. Other panels remain untouched.</p>
+                    </article>
+
+                    <article class="ledger-cell">
+                        <svg class="ledger-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path d="M216,115.54V208a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V160a8,8,0,0,0-8-8H112a8,8,0,0,0-8,8v48a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V115.54a8,8,0,0,1,2.62-5.92l80-75.54a8,8,0,0,1,10.77,0l80,75.54A8,8,0,0,1,216,115.54Z" opacity="0.2"/>
+                            <path d="M218.83,103.77l-80-75.48a1.14,1.14,0,0,1-.11-.11,16,16,0,0,0-21.53,0l-.11.11L37.17,103.77A16,16,0,0,0,32,115.55V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V160h32v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V115.55A16,16,0,0,0,218.83,103.77ZM208,208H160V160a16,16,0,0,0-16-16H112a16,16,0,0,0-16,16v48H48V115.55l.11-.1L128,40l79.9,75.43.11.1Z"/>
+                        </svg>
+                        <h3>Dashboard &amp; Profile</h3>
+                        <p>Replaces default Filament widgets with Welcome, Shortcuts, and Recent Activity cards. Includes a tabbed Profile page with avatar upload, password security, and personal preferences.</p>
+                    </article>
+
+                    <article class="ledger-cell">
+                        <svg class="ledger-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path d="M180,48a28,28,0,0,0-28,28v28h28a28,28,0,0,0,0-56Zm-76,56V76a28,28,0,1,0-28,28Zm76,48H152v28a28,28,0,1,0,28-28ZM76,152a28,28,0,1,0,28,28V152Z" opacity="0.2"/>
+                            <path d="M180,144H160V112h20a36,36,0,1,0-36-36V96H112V76a36,36,0,1,0-36,36H96v32H76a36,36,0,1,0,36,36V160h32v20a36,36,0,1,0,36-36ZM160,76a20,20,0,1,1,20,20H160ZM56,76a20,20,0,0,1,40,0V96H76A20,20,0,0,1,56,76ZM96,180a20,20,0,1,1-20-20H96Zm16-68h32v32H112Zm68,88a20,20,0,0,1-20-20V160h20a20,20,0,0,1,0,40Z"/>
+                        </svg>
+                        <h3>Built-in Phosphor icons</h3>
+                        <p>Replaces Filament v5 panel, table, action, modal, breadcrumb, and pagination icons with self-contained Phosphor Duotone SVGs. Zero external icon dependencies.</p>
+                    </article>
+
+                    <article class="ledger-cell">
+                        <svg class="ledger-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path d="M216,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-41.07,25.27s-18-6.41-41.07-25.27C65.52,196.67,40,164.72,40,112V56a8,8,0,0,1,8-8H208A8,8,0,0,1,216,56Z" opacity="0.2"/>
+                            <path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112V56H208ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.68l50.34-50.34a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z"/>
+                        </svg>
+                        <h3>Filament Shield ready</h3>
+                        <p>When <code>bezhansalleh/filament-shield</code> is installed, Awrel auto-registers it, guards Awrel pages and widgets, displays role badges on profiles, and adds a permission sync button.</p>
+                    </article>
+
+                    <article class="ledger-cell">
+                        <svg class="ledger-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path d="M224,128a95.76,95.76,0,0,1-31.8,71.37A72,72,0,0,0,128,160a40,40,0,1,0-40-40,40,40,0,0,0,40,40,72,72,0,0,0-64.2,39.37A96,96,0,1,1,224,128Z" opacity="0.2"/>
+                            <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM74.08,197.5a64,64,0,0,1,107.84,0,87.83,87.83,0,0,1-107.84,0ZM96,120a32,32,0,1,1,32,32A32,32,0,0,1,96,120Zm97.76,66.41a79.66,79.66,0,0,0-36.06-28.75,48,48,0,1,0-59.4,0,79.66,79.66,0,0,0-36.06,28.75,88,88,0,1,1,131.52,0Z"/>
+                        </svg>
+                        <h3>Per-user &amp; multi-tenant</h3>
+                        <p>Stores separate theme rows per <code>tenant_id</code> under Filament multi-tenancy, and lets individual users override density and surfaces without affecting teammates.</p>
+                    </article>
+
+                    <article class="ledger-cell">
+                        <svg class="ledger-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path d="M216,48V208H40V48Z" opacity="0.2"/>
+                            <path d="M117.31,134l-72,64a8,8,0,1,1-10.63-12L100,128,34.69,70a8,8,0,1,1,10.63-12l72,64a8,8,0,0,1,0,12ZM216,184H120a8,8,0,0,0,0,16h96a8,8,0,0,0,0-16Z"/>
+                        </svg>
+                        <h3>Admin utilities included</h3>
+                        <p>Saved Table Views, Command Palette (<code>⌘J</code>), Activity Logs with CSV export, Laravel Log Viewer, System Tools, Login Page Builder, and <code>php artisan awrel:doctor</code>.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="install" class="section">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <h2>Install in two commands</h2>
+                        <p>The installer runs migrations, links public storage, registers the plugin on your panel provider, and publishes assets.</p>
+                    </div>
+                </div>
+
+                <div class="code-grid">
+                    <div class="code-card">
+                        <div class="code-card-head">
+                            <span>Quickstart</span>
+                            <code>Terminal</code>
+                        </div>
+                        <pre>composer require khoirulaksara/awrel
+php artisan awrel:install
+
+# Optional: verify environment &amp; assets
+php artisan awrel:doctor</pre>
+                    </div>
+
+                    <div class="code-card" id="multi-panel">
+                        <div class="code-card-head">
+                            <span>Multi-panel &amp; theme switchers (e.g. Nitpick)</span>
+                            <code>PanelProvider.php</code>
+                        </div>
+                        <pre>// Full panel experience
+$panel->plugin(
+    AwrelPlugin::make()
+        ->preset('nextjs-minimal')
+);
+
+// Theme-only mode for pickers or secondary panels
+$panel->plugin(
+    AwrelPlugin::make()
+        ->themeOnly()
+        ->colors(false)
+        ->font(false)
+);</pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="wrap">
+                <div class="section-head">
+                    <div>
+                        <h2>Plugin API</h2>
+                        <p>Every feature can be configured from the Settings UI or overridden per panel instance in PHP.</p>
+                    </div>
+                </div>
+
+                <table class="spec-table">
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th>Effect</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>AwrelPlugin::make()->themeOnly()</code></td>
+                            <td>Applies scoped Awrel styling only; disables extra pages, widgets, drawers, and layout overrides.</td>
+                        </tr>
+                        <tr>
+                            <td><code>->dashboardWidgets(bool)</code> / <code>->hideDefaultWidgets(bool)</code></td>
+                            <td>Toggles Awrel Welcome, Shortcuts, and Activity widgets and hides default Filament Account/Info widgets.</td>
+                        </tr>
+                        <tr>
+                            <td><code>->profilePage(bool)</code></td>
+                            <td>Registers <code>AwrelProfilePage</code> and <code>AwrelAvatarProvider</code> on the panel.</td>
+                        </tr>
+                        <tr>
+                            <td><code>->phosphorIcons(bool)</code></td>
+                            <td>Swaps core Filament v5 UI aliases with built-in Phosphor Duotone SVG icons.</td>
+                        </tr>
+                        <tr>
+                            <td><code>->withShield(bool)</code></td>
+                            <td>Auto-registers Filament Shield when installed and enforces page/widget permissions.</td>
+                        </tr>
+                        <tr>
+                            <td><code>->colors(...)</code> / <code>->font(...)</code> / <code>->layoutOverrides(bool)</code></td>
+                            <td>Per-panel overrides for colors, typography, and layout rules. Pass <code>false</code> to defer to the panel or picker.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="wrap footer-inner">
+            <span>Awrel — MIT Licensed. Built for Filament v5.</span>
+            <div class="footer-links">
+                <a href="https://github.com/khoirulaksara/awrel">GitHub</a>
+                <a href="https://packagist.org/packages/khoirulaksara/awrel">Packagist</a>
+                <a href="https://github.com/khoirulaksara/awrel/blob/main/CHANGELOG.md">Changelog</a>
+                <a href="https://github.com/khoirulaksara/awrel/issues">Issues</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            const root = document.documentElement;
+            const themeBtn = document.getElementById("themeToggle");
+            const copyBtn = document.getElementById("copyBtn");
+            const installCmd = document.getElementById("installCmd");
+
+            themeBtn.addEventListener("click", () => {
+                root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+            });
+
+            document.querySelectorAll("[data-set-accent]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    root.dataset.accent = btn.dataset.setAccent;
+                    document.querySelectorAll("[data-set-accent]").forEach((b) => b.classList.toggle("is-active", b === btn));
+                });
+            });
+
+            document.querySelectorAll("[data-set-radius]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    root.style.setProperty("--preview-radius", btn.dataset.setRadius);
+                    document.querySelectorAll("[data-set-radius]").forEach((b) => b.classList.toggle("is-active", b === btn));
+                });
+            });
+
+            copyBtn.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(installCmd.textContent.trim());
+                    copyBtn.textContent = "Copied";
+                    setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+                } catch {
+                    copyBtn.textContent = "Copy";
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
