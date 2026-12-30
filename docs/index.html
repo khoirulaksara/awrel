@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" />
     <style>
         :root {
             --bg: #fafafa;
@@ -225,15 +226,24 @@
         .install-bar {
             margin-top: 28px;
             display: flex;
-            align-items: stretch;
-            max-width: 440px;
+            align-items: center;
+            max-width: 460px;
             border: 1px solid var(--border-strong);
             background: var(--surface);
         }
 
+        .install-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding-left: 13px;
+            color: var(--ink-subtle);
+            font-size: 15px;
+        }
+
         .install-bar code {
             flex: 1;
-            padding: 11px 14px;
+            padding: 11px 12px;
             font-family: var(--font-mono);
             font-size: 13px;
             color: var(--ink);
@@ -242,6 +252,7 @@
         }
 
         .install-copy-btn {
+            align-self: stretch;
             padding: 0 14px;
             border: none;
             border-left: 1px solid var(--border);
@@ -266,6 +277,7 @@
         .btn-primary {
             display: inline-flex;
             align-items: center;
+            gap: 7px;
             height: 38px;
             padding: 0 16px;
             font-size: 14px;
@@ -283,8 +295,9 @@
         .btn-secondary {
             display: inline-flex;
             align-items: center;
+            gap: 7px;
             height: 38px;
-            padding: 0 16px;
+            padding: 0 14px;
             font-size: 14px;
             font-weight: 500;
             background: var(--surface);
@@ -303,10 +316,77 @@
             border-top: 1px solid var(--border);
             display: flex;
             flex-wrap: wrap;
-            gap: 12px 28px;
+            gap: 10px 18px;
             font-family: var(--font-mono);
             font-size: 12px;
+            color: var(--ink-muted);
+        }
+
+        .spec-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .spec-chip i {
+            font-size: 14px;
+        }
+
+        .brand-svg {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+
+        /* Stack Compatibility Bar */
+        .stack-strip {
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        .stack-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            border-left: 1px solid var(--border);
+        }
+
+        .stack-item {
+            padding: 16px 14px;
+            border-right: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stack-item i {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .stack-item .stack-svg {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .stack-meta {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .stack-name {
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        .stack-ver {
+            font-family: var(--font-mono);
+            font-size: 11px;
             color: var(--ink-subtle);
+            margin-top: 2px;
         }
 
         /* Interactive Live Preview Frame */
@@ -596,9 +676,16 @@
         }
 
         .code-card-head code {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             font-family: var(--font-mono);
             font-size: 11px;
             color: var(--ink-subtle);
+        }
+
+        .code-card-head code i {
+            font-size: 13px;
         }
 
         .code-card pre {
@@ -658,10 +745,27 @@
             gap: 16px;
         }
 
+        .footer-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .footer-brand img {
+            height: 18px;
+            width: auto;
+        }
+
         .footer-links {
             display: flex;
             flex-wrap: wrap;
             gap: 20px;
+        }
+
+        .footer-links a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .footer-links a:hover {
@@ -676,6 +780,12 @@
             .ledger-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
+            .stack-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .stack-item:nth-child(-n+3) {
+                border-bottom: 1px solid var(--border);
+            }
         }
 
         @media (max-width: 640px) {
@@ -684,6 +794,12 @@
             }
             .ledger-grid {
                 grid-template-columns: 1fr;
+            }
+            .stack-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .stack-item:nth-child(-n+4) {
+                border-bottom: 1px solid var(--border);
             }
             .mini-app {
                 grid-template-columns: 1fr;
@@ -732,7 +848,10 @@
                         <path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/>
                     </svg>
                 </button>
-                <a href="https://github.com/khoirulaksara/awrel" class="nav-cta">GitHub</a>
+                <a href="https://github.com/khoirulaksara/awrel" class="nav-cta">
+                    <i class="devicon-github-original" aria-hidden="true"></i>
+                    <span>GitHub</span>
+                </a>
             </div>
         </div>
     </header>
@@ -747,21 +866,37 @@
                     </p>
 
                     <div class="install-bar">
+                        <span class="install-icon" aria-hidden="true"><i class="devicon-composer-line"></i></span>
                         <code id="installCmd">composer require khoirulaksara/awrel</code>
                         <button type="button" class="install-copy-btn" id="copyBtn">Copy</button>
                     </div>
 
                     <div class="hero-actions">
                         <a href="#install" class="btn-primary">Get started</a>
-                        <a href="https://packagist.org/packages/khoirulaksara/awrel" class="btn-secondary">Packagist</a>
+                        <a href="https://packagist.org/packages/khoirulaksara/awrel" class="btn-secondary">
+                            <svg class="brand-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <path d="M2.5 5.2L12 1l9.5 4.2v13.6L12 23l-9.5-4.2V5.2zm2 2.1v10.2l6.5 2.9v-10L4.5 7.3zm15 0l-6.5 3.1v10l6.5-2.9V7.3zM12 3.2L6.2 5.8 12 8.5l5.8-2.7L12 3.2z"/>
+                            </svg>
+                            <span>Packagist</span>
+                        </a>
+                        <a href="https://github.com/khoirulaksara/awrel/releases" class="btn-secondary">
+                            <i class="devicon-github-original" aria-hidden="true"></i>
+                            <span>Releases</span>
+                        </a>
                     </div>
 
                     <div class="spec-list">
-                        <span>Laravel 11.28+ / 12 / 13</span>
-                        <span>Filament 5.x</span>
-                        <span>Livewire 4</span>
-                        <span>PHP 8.2+</span>
-                        <span>MIT License</span>
+                        <span class="spec-chip"><i class="devicon-laravel-original colored" aria-hidden="true"></i> Laravel 11.28+ / 12 / 13</span>
+                        <span class="spec-chip">
+                            <svg class="brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <rect x="2" y="2" width="20" height="20" fill="#F59E0B"/>
+                                <path d="M8 7h8v2.4h-5.3v2.3h4.5V14h-4.5v3.5H8V7z" fill="#ffffff"/>
+                            </svg>
+                            Filament 5.x
+                        </span>
+                        <span class="spec-chip"><i class="devicon-livewire-plain colored" aria-hidden="true"></i> Livewire 4</span>
+                        <span class="spec-chip"><i class="devicon-php-plain colored" aria-hidden="true"></i> PHP 8.2+</span>
+                        <span class="spec-chip"><i class="devicon-tailwindcss-original colored" aria-hidden="true"></i> Tailwind v4</span>
                     </div>
                 </div>
 
@@ -835,6 +970,58 @@
                                     <span class="mini-pill">1h ago</span>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="stack-strip" aria-label="Supported stack">
+            <div class="wrap">
+                <div class="stack-grid">
+                    <div class="stack-item">
+                        <i class="devicon-laravel-original colored" aria-hidden="true"></i>
+                        <div class="stack-meta">
+                            <span class="stack-name">Laravel</span>
+                            <span class="stack-ver">11.28+ / 12 / 13</span>
+                        </div>
+                    </div>
+                    <div class="stack-item">
+                        <svg class="stack-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <rect x="2" y="2" width="20" height="20" fill="#F59E0B"/>
+                            <path d="M8 7h8v2.4h-5.3v2.3h4.5V14h-4.5v3.5H8V7z" fill="#ffffff"/>
+                        </svg>
+                        <div class="stack-meta">
+                            <span class="stack-name">Filament</span>
+                            <span class="stack-ver">v5.x Panels</span>
+                        </div>
+                    </div>
+                    <div class="stack-item">
+                        <i class="devicon-livewire-plain colored" aria-hidden="true"></i>
+                        <div class="stack-meta">
+                            <span class="stack-name">Livewire</span>
+                            <span class="stack-ver">v4 + SPA Mode</span>
+                        </div>
+                    </div>
+                    <div class="stack-item">
+                        <i class="devicon-tailwindcss-original colored" aria-hidden="true"></i>
+                        <div class="stack-meta">
+                            <span class="stack-name">Tailwind CSS</span>
+                            <span class="stack-ver">v4 Scoped</span>
+                        </div>
+                    </div>
+                    <div class="stack-item">
+                        <i class="devicon-alpinejs-original colored" aria-hidden="true"></i>
+                        <div class="stack-meta">
+                            <span class="stack-name">Alpine.js</span>
+                            <span class="stack-ver">Reactive UI</span>
+                        </div>
+                    </div>
+                    <div class="stack-item">
+                        <i class="devicon-php-plain colored" aria-hidden="true"></i>
+                        <div class="stack-meta">
+                            <span class="stack-name">PHP</span>
+                            <span class="stack-ver">8.2 / 8.3 / 8.4</span>
                         </div>
                     </div>
                 </div>
@@ -921,7 +1108,7 @@
                     <div class="code-card">
                         <div class="code-card-head">
                             <span>Quickstart</span>
-                            <code>Terminal</code>
+                            <code><i class="devicon-bash-plain" aria-hidden="true"></i> Terminal</code>
                         </div>
                         <pre>composer require khoirulaksara/awrel
 php artisan awrel:install
@@ -933,7 +1120,7 @@ php artisan awrel:doctor</pre>
                     <div class="code-card" id="multi-panel">
                         <div class="code-card-head">
                             <span>Multi-panel &amp; theme switchers (e.g. Nitpick)</span>
-                            <code>PanelProvider.php</code>
+                            <code><i class="devicon-php-plain colored" aria-hidden="true"></i> PanelProvider.php</code>
                         </div>
                         <pre>// Full panel experience
 $panel->plugin(
@@ -1002,10 +1189,13 @@ $panel->plugin(
 
     <footer class="footer">
         <div class="wrap footer-inner">
-            <span>Awrel — MIT Licensed. Built for Filament v5.</span>
+            <span class="footer-brand">
+                <img src="logo-awrel.svg" alt="Awrel" />
+                <span>Awrel — MIT Licensed. Built for Filament v5.</span>
+            </span>
             <div class="footer-links">
-                <a href="https://github.com/khoirulaksara/awrel">GitHub</a>
-                <a href="https://packagist.org/packages/khoirulaksara/awrel">Packagist</a>
+                <a href="https://github.com/khoirulaksara/awrel"><i class="devicon-github-original" aria-hidden="true"></i> GitHub</a>
+                <a href="https://packagist.org/packages/khoirulaksara/awrel"><i class="devicon-composer-line" aria-hidden="true"></i> Packagist</a>
                 <a href="https://github.com/khoirulaksara/awrel/blob/main/CHANGELOG.md">Changelog</a>
                 <a href="https://github.com/khoirulaksara/awrel/issues">Issues</a>
             </div>
