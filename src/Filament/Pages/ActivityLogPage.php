@@ -22,9 +22,9 @@ class ActivityLogPage extends Page implements HasTable
 
     protected static ?string $title = 'Activity Logs';
 
-    protected ?string $heading = 'Activity & Audit Logs';
+    protected ?string $heading = 'Activity Logs';
 
-    protected ?string $subheading = 'Track logins, failed sign-in attempts, theme updates, and system maintenance actions.';
+    protected ?string $subheading = 'Sign-ins, failed logins, theme changes, and system commands.';
 
     public static function getNavigationIcon(): ?string
     {

@@ -134,8 +134,8 @@
         <section class="awrel-presets-card">
             <div class="awrel-presets-header">
                 <div>
-                    <h2 class="awrel-presets-title">One-Click Theme Presets</h2>
-                    <p class="awrel-presets-subtitle">Apply a curated color, typography, and surface preset instantaneously.</p>
+                    <h2 class="awrel-presets-title">Presets</h2>
+                    <p class="awrel-presets-subtitle">Apply a preset to update colors, font, and layout.</p>
                 </div>
             </div>
 

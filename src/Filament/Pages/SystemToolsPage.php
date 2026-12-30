@@ -16,9 +16,9 @@ class SystemToolsPage extends Page
 
     protected static ?string $title = 'System Tools';
 
-    protected ?string $heading = 'System Health & Cache Tools';
+    protected ?string $heading = 'System Tools';
 
-    protected ?string $subheading = 'Monitor application health and run safe cache optimization commands from one place.';
+    protected ?string $subheading = 'Environment status and cache management.';
 
     public static function getNavigationIcon(): ?string
     {
@@ -99,6 +99,12 @@ class SystemToolsPage extends Page
                 ->title($message)
                 ->success()
                 ->send();
+
+            // Redirect after view/optimize cache operations so Livewire does not
+            // attempt to diff nested components against freshly deleted compiled views.
+            if (in_array($command, ['optimize:clear', 'view:clear', 'optimize'], true)) {
+                $this->redirect(static::getUrl(), navigate: false);
+            }
         } catch (\Throwable $e) {
             Notification::make()
                 ->title("Failed to run {$command}")

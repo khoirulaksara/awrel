@@ -8,7 +8,7 @@ return [
     */
     'favicon_spinner' => env('AWREL_FAVICON_SPINNER', false),
     'sticky_table_actions' => env('AWREL_STICKY_TABLE_ACTIONS', false),
-    'spa_mode' => env('AWREL_SPA_MODE', true),
+    'spa_mode' => env('AWREL_SPA_MODE', false),
     'spa_prefetch' => env('AWREL_SPA_PREFETCH', false),
     'page_transition' => env('AWREL_PAGE_TRANSITION', true),
     'button_submit_loading' => env('AWREL_BUTTON_SUBMIT_LOADING', true),
@@ -49,6 +49,10 @@ return [
     |--------------------------------------------------------------------------
     */
     'brand_name' => env('AWREL_BRAND_NAME', null),
+    'site_tagline' => env('AWREL_SITE_TAGLINE', null),
+    'meta_description' => env('AWREL_META_DESCRIPTION', null),
+    'support_email' => env('AWREL_SUPPORT_EMAIL', null),
+    'contact_phone' => env('AWREL_CONTACT_PHONE', null),
     'logo_path' => null,
     'logo_monochrome_topbar' => env('AWREL_LOGO_MONOCHROME_TOPBAR', false),
     'favicon_path' => null,
@@ -85,7 +89,7 @@ return [
     'presets' => [
         'nextjs-minimal' => [
             'label' => 'Next.js Minimal',
-            'description' => 'Ultra-light Vercel/Next.js style with Geist font and hairline borders.',
+            'description' => 'Monochrome slate with Geist font.',
             'primary_color' => '#18181b',
             'font_family' => 'Geist',
             'border_radius' => 'lg',
@@ -95,7 +99,7 @@ return [
         ],
         'awrel-amber' => [
             'label' => 'Awrel Amber',
-            'description' => 'Warm amber glassmorphism with soft rounded surfaces.',
+            'description' => 'Warm amber with frosted topbar.',
             'primary_color' => '#f59e0b',
             'font_family' => 'Plus Jakarta Sans',
             'border_radius' => '2xl',
@@ -105,7 +109,7 @@ return [
         ],
         'midnight-indigo' => [
             'label' => 'Midnight Indigo',
-            'description' => 'Refined SaaS aesthetic with crisp indigo accents.',
+            'description' => 'Indigo accent with Inter font.',
             'primary_color' => '#6366f1',
             'font_family' => 'Inter',
             'border_radius' => 'xl',
@@ -115,7 +119,7 @@ return [
         ],
         'emerald-glass' => [
             'label' => 'Emerald Glass',
-            'description' => 'Fresh botanical emerald with frosted glass cards.',
+            'description' => 'Emerald accent with translucent cards.',
             'primary_color' => '#10b981',
             'font_family' => 'Plus Jakarta Sans',
             'border_radius' => '2xl',
@@ -125,7 +129,7 @@ return [
         ],
         'rose-quartz' => [
             'label' => 'Rose Quartz',
-            'description' => 'Editorial rose palette paired with Instrument Sans.',
+            'description' => 'Rose palette with spacious layout.',
             'primary_color' => '#f43f5e',
             'font_family' => 'Instrument Sans',
             'border_radius' => 'xl',
@@ -135,7 +139,7 @@ return [
         ],
         'oceanic-cyan' => [
             'label' => 'Oceanic Cyan',
-            'description' => 'High-clarity cyan with clean solid navigation bar.',
+            'description' => 'Cyan accent with solid topbar.',
             'primary_color' => '#06b6d4',
             'font_family' => 'Plus Jakarta Sans',
             'border_radius' => 'lg',
@@ -145,7 +149,7 @@ return [
         ],
         'monochrome-pro' => [
             'label' => 'Monochrome Pro',
-            'description' => 'Dense, distraction-free slate workspace for power users.',
+            'description' => 'Compact slate for dense tables.',
             'primary_color' => '#475569',
             'font_family' => 'Inter',
             'border_radius' => 'md',

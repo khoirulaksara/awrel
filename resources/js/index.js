@@ -3,6 +3,41 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 (() => {
+    // Panel-scoped guard: never attach listeners or mutate DOM on panels where Awrel is not active.
+    if (document.documentElement.dataset.awrelTheme === undefined) {
+        return;
+    }
+
+    // Preserve active Awrel dataset attributes across Livewire SPA (wire:navigate) swaps
+    const awrelStateSnapshot = { ...document.documentElement.dataset };
+    function snapshotAwrelDataset() {
+        Object.keys(document.documentElement.dataset).forEach((k) => {
+            if (k.startsWith("awrel")) {
+                awrelStateSnapshot[k] = document.documentElement.dataset[k];
+            }
+        });
+    }
+    document.addEventListener("livewire:navigated", () => {
+        if (document.documentElement.dataset.awrelTheme === undefined && awrelStateSnapshot.awrelTheme !== undefined) {
+            Object.entries(awrelStateSnapshot).forEach(([k, v]) => {
+                if (k.startsWith("awrel")) {
+                    document.documentElement.dataset[k] = v;
+                }
+            });
+        }
+        if (awrelStateSnapshot.awrelPrimaryColor) {
+            applyHexColorLive(awrelStateSnapshot.awrelPrimaryColor);
+        }
+        // Keep only the latest #awrel-dynamic-styles tag in <head> after SPA head merge
+        const dynamicStyles = document.querySelectorAll("style#awrel-dynamic-styles");
+        if (dynamicStyles.length > 1) {
+            for (let i = 0; i < dynamicStyles.length - 1; i++) {
+                dynamicStyles[i].remove();
+            }
+        }
+        snapshotAwrelDataset();
+    });
+
     const RADIUS_MAP = {
         sm: "0.375rem",
         md: "0.5rem",
@@ -83,8 +118,8 @@
                 normalized = `rgb(${value.trim()})`;
             }
             if (typeof normalized === "string" && normalized !== "") {
-                root.style.setProperty(`--color-primary-${shade}`, normalized);
-                root.style.setProperty(`--primary-${shade}`, normalized);
+                root.style.setProperty(`--color-primary-${shade}`, normalized, "important");
+                root.style.setProperty(`--primary-${shade}`, normalized, "important");
             }
         });
     }
@@ -105,19 +140,66 @@
         document.head.appendChild(link);
     }
 
+    function hexToRgbParts(hex) {
+        const clean = String(hex || "").replace("#", "").trim();
+        const full = clean.length === 3
+            ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+            : clean;
+        if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+        return [
+            parseInt(full.slice(0, 2), 16),
+            parseInt(full.slice(2, 4), 16),
+            parseInt(full.slice(4, 6), 16),
+        ];
+    }
+
+    function applyHexColorLive(hex) {
+        const rgb = hexToRgbParts(hex);
+        if (!rgb) return;
+        const [r, g, b] = rgb;
+        const stops = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+        const shades = {};
+        stops.forEach((shade) => {
+            let nr, ng, nb;
+            if (shade <= 500) {
+                const t = 1 - shade / 500;
+                nr = Math.round(r + (255 - r) * t * 0.92);
+                ng = Math.round(g + (255 - g) * t * 0.92);
+                nb = Math.round(b + (255 - b) * t * 0.92);
+            } else {
+                const t = (shade - 500) / 520;
+                nr = Math.round(r * (1 - t));
+                ng = Math.round(g * (1 - t));
+                nb = Math.round(b * (1 - t));
+            }
+            shades[shade] = `rgb(${nr} ${ng} ${nb})`;
+        });
+        applyColorShades(shades);
+    }
+
+    function unwrapEventDetail(event) {
+        const raw = event?.detail;
+        if (Array.isArray(raw)) {
+            return raw[0] && typeof raw[0] === "object" ? raw[0] : {};
+        }
+        return raw && typeof raw === "object" ? raw : {};
+    }
+
     window.addEventListener("awrel-color-synced", (event) => {
-        const detail = event.detail || {};
+        const detail = unwrapEventDetail(event);
         if (detail.color) {
             document.documentElement.dataset.awrelPrimaryColor = detail.color;
         }
-        if (detail.shades) {
+        if (detail.shades && Object.keys(detail.shades).length > 0) {
             applyColorShades(detail.shades);
+        } else if (detail.color) {
+            applyHexColorLive(detail.color);
         }
         window.dispatchEvent(new CustomEvent("awrel-sync-drawer"));
     });
 
     window.addEventListener("awrel-preview-updated", (event) => {
-        const detail = event.detail || {};
+        const detail = unwrapEventDetail(event);
         const root = document.documentElement;
 
         if (detail.font) {
@@ -184,24 +266,23 @@
     // ANIMATED FAVICON SPINNER (opt-in via data-awrel-favicon-spinner)
     // ─────────────────────────────────────────────────────────────────────────
     const FAVICON_SIZE = 32;
-    const FAVICON_SPINNER_MIN_MS = 450;
+    const FAVICON_FRAME_MS = 110;
+    const FAVICON_SPINNER_MIN_MS = 550;
+    const FAVICON_SPINNER_MAX_MS = 5000;
 
     let isSpinnerActive = false;
-    let faviconAnimationId = null;
+    let faviconIntervalId = null;
     let faviconCanvas = null;
     let faviconCtx = null;
-    let faviconAngle = 0;
+    let faviconStep = 0;
     let faviconStartedAt = 0;
     let faviconStopTimer = null;
-    const originalFaviconHrefs = new Map();
-    const originalFaviconTypes = new Map();
+    let faviconMaxTimer = null;
+    let savedFaviconHref = "";
+    let savedFaviconType = "";
 
     function isFaviconSpinnerEnabled() {
         return document.documentElement.dataset.awrelFaviconSpinner !== undefined;
-    }
-
-    function getFaviconElements() {
-        return Array.from(document.querySelectorAll('link[rel*="icon"]'));
     }
 
     function ensureFaviconCanvas() {
@@ -215,12 +296,38 @@
     }
 
     function captureOriginalFavicons() {
-        getFaviconElements().forEach((el) => {
-            if (!originalFaviconHrefs.has(el)) {
-                originalFaviconHrefs.set(el, el.getAttribute("href") || "");
-                originalFaviconTypes.set(el, el.getAttribute("type") || "");
-            }
+        const real = Array.from(document.querySelectorAll('link[rel*="icon"]')).find((el) => {
+            if (el.dataset.awrelSpinnerFavicon === "1") return false;
+            const href = el.getAttribute("href") || "";
+            return href !== "" && !href.startsWith("data:image/png;base64");
         });
+        if (real) {
+            savedFaviconHref = real.getAttribute("href") || "";
+            savedFaviconType = real.getAttribute("type") || "";
+        } else if (document.documentElement.dataset.awrelFaviconUrl) {
+            savedFaviconHref = document.documentElement.dataset.awrelFaviconUrl;
+            savedFaviconType = "";
+        }
+    }
+
+    whenReady(captureOriginalFavicons);
+
+    function setHeadFavicon(href, type, isSpinner) {
+        if (!document.head) return;
+        // Remove all existing icon links and insert a fresh <link> so Chrome/Edge
+        // reliably repaints both spinner frames and the restored original favicon.
+        document.querySelectorAll('link[rel*="icon"]').forEach((el) => el.remove());
+
+        const link = document.createElement("link");
+        link.rel = "icon";
+        if (type) {
+            link.type = type;
+        }
+        if (isSpinner) {
+            link.dataset.awrelSpinnerFavicon = "1";
+        }
+        link.href = href;
+        document.head.appendChild(link);
     }
 
     function drawSpinnerFrame() {
@@ -232,33 +339,55 @@
         const primaryColor = resolvePrimaryColor();
 
         ctx.clearRect(0, 0, size, size);
-        faviconAngle += 0.18;
+        faviconStep = (faviconStep + 1) % 8;
+        const angle = (faviconStep * Math.PI) / 4;
 
+        // Distinct branded squircle background in panel primary color
+        const pad = 1;
+        const r = 8;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pad + r, pad);
+        ctx.lineTo(size - pad - r, pad);
+        ctx.quadraticCurveTo(size - pad, pad, size - pad, pad + r);
+        ctx.lineTo(size - pad, size - pad - r);
+        ctx.quadraticCurveTo(size - pad, size - pad, size - pad - r, size - pad);
+        ctx.lineTo(pad + r, size - pad);
+        ctx.quadraticCurveTo(pad, size - pad, pad, size - pad - r);
+        ctx.lineTo(pad, pad + r);
+        ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+        ctx.closePath();
+        ctx.fillStyle = primaryColor;
+        ctx.fill();
+
+        // Crisp rotating white dual-arc + center dot inside the squircle
         const cx = size / 2;
         const cy = size / 2;
-        const radius = size / 2 - 5;
-        const lineW = size * 0.14;
+        const radius = 8.5;
 
-        ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(faviconAngle);
+        ctx.rotate(angle);
 
         ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = primaryColor;
-        ctx.globalAlpha = 0.2;
-        ctx.lineWidth = lineW;
+        ctx.arc(0, 0, radius, 0, Math.PI * 0.75);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3.2;
         ctx.lineCap = "round";
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, Math.PI * 1.5);
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = primaryColor;
+        ctx.arc(0, 0, radius, Math.PI, Math.PI * 1.75);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = "round";
         ctx.stroke();
 
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+
         ctx.restore();
-        ctx.globalAlpha = 1;
 
         let dataUrl;
         try {
@@ -267,55 +396,61 @@
             return;
         }
 
-        getFaviconElements().forEach((el) => {
-            el.setAttribute("href", dataUrl);
-            el.setAttribute("type", "image/png");
-        });
-
-        faviconAnimationId = requestAnimationFrame(drawSpinnerFrame);
+        setHeadFavicon(dataUrl, "image/png", true);
     }
 
     function restoreOriginalFavicons() {
-        getFaviconElements().forEach((el) => {
-            const origHref = originalFaviconHrefs.get(el);
-            const origType = originalFaviconTypes.get(el);
-            if (origHref) {
-                el.setAttribute("href", origHref);
-                if (origType) {
-                    el.setAttribute("type", origType);
-                } else {
-                    el.removeAttribute("type");
-                }
-            }
-        });
+        const targetHref =
+            document.documentElement.dataset.awrelFaviconUrl ||
+            savedFaviconHref ||
+            "/favicon.ico";
+
+        setHeadFavicon(targetHref, savedFaviconType || "", false);
     }
 
-    function startFaviconSpinner() {
-        if (!isFaviconSpinnerEnabled() || isSpinnerActive || prefersReducedMotion()) return;
-        if (getFaviconElements().length === 0) return;
-
-        captureOriginalFavicons();
-        isSpinnerActive = true;
-        faviconAngle = 0;
-        faviconStartedAt = Date.now();
+    function clearFaviconTimers() {
+        if (faviconIntervalId) {
+            clearInterval(faviconIntervalId);
+            faviconIntervalId = null;
+        }
         if (faviconStopTimer) {
             clearTimeout(faviconStopTimer);
             faviconStopTimer = null;
         }
-        drawSpinnerFrame();
+        if (faviconMaxTimer) {
+            clearTimeout(faviconMaxTimer);
+            faviconMaxTimer = null;
+        }
+    }
+
+    function startFaviconSpinner() {
+        if (!isFaviconSpinnerEnabled() || prefersReducedMotion()) return;
+
+        if (!isSpinnerActive) {
+            captureOriginalFavicons();
+            isSpinnerActive = true;
+            faviconStep = 0;
+            faviconStartedAt = Date.now();
+            clearFaviconTimers();
+            drawSpinnerFrame();
+            faviconIntervalId = setInterval(drawSpinnerFrame, FAVICON_FRAME_MS);
+        } else {
+            if (faviconStopTimer) {
+                clearTimeout(faviconStopTimer);
+                faviconStopTimer = null;
+            }
+        }
+
+        // Hard safety timeout so the spinner can never stay stuck if a request/navigation aborts
+        if (faviconMaxTimer) clearTimeout(faviconMaxTimer);
+        faviconMaxTimer = setTimeout(finishStopFaviconSpinner, FAVICON_SPINNER_MAX_MS);
     }
 
     function finishStopFaviconSpinner() {
-        faviconStopTimer = null;
+        clearFaviconTimers();
         if (!isSpinnerActive) return;
         isSpinnerActive = false;
-        if (faviconAnimationId) {
-            cancelAnimationFrame(faviconAnimationId);
-            faviconAnimationId = null;
-        }
         restoreOriginalFavicons();
-        originalFaviconHrefs.clear();
-        originalFaviconTypes.clear();
     }
 
     function stopFaviconSpinner() {
@@ -327,14 +462,18 @@
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // LIVEWIRE LIFECYCLE INTEGRATION (uses Livewire's native progress bar)
+    // LIVEWIRE LIFECYCLE INTEGRATION (Branded favicon spinner on Livewire AJAX & SPA)
     // ─────────────────────────────────────────────────────────────────────────
-    document.addEventListener("livewire:navigating", () => {
-        startFaviconSpinner();
-    });
+    document.addEventListener("livewire:navigate", startFaviconSpinner);
+    document.addEventListener("livewire:navigated", stopFaviconSpinner);
 
-    document.addEventListener("livewire:navigated", () => {
-        stopFaviconSpinner();
+    onLivewireReady(() => {
+        Livewire.hook("request", ({ succeed, fail }) => {
+            if (!isFaviconSpinnerEnabled()) return;
+            startFaviconSpinner();
+            succeed(stopFaviconSpinner);
+            fail(stopFaviconSpinner);
+        });
     });
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -830,10 +969,10 @@
                     }
 
                     if (toastCountdownEnabled) {
-                        if (node.matches(".fi-notification")) {
+                        if (node.matches(".fi-no .fi-no-notification")) {
                             attachToastBar(node);
                         } else if (hasChildren) {
-                            node.querySelectorAll(".fi-notification").forEach(attachToastBar);
+                            node.querySelectorAll(".fi-no .fi-no-notification").forEach(attachToastBar);
                         }
                     }
                 }
@@ -850,7 +989,7 @@
         document.querySelectorAll(".fi-wi-stats-overview").forEach(injectStatsSkeleton);
         document.querySelectorAll("img").forEach(setupImageSkeleton);
         if (toastCountdownEnabled) {
-            document.querySelectorAll(".fi-notification").forEach(attachToastBar);
+            document.querySelectorAll(".fi-no .fi-no-notification").forEach(attachToastBar);
         }
 
         // ── STICKY TABLE ACTIONS & SAFE DRAG-TO-SCROLL ──
@@ -943,55 +1082,71 @@
 
         // ── SCROLL-TO-TOP BUTTON WITH CIRCULAR PROGRESS RING ──
         if (document.documentElement.dataset.awrelScrollToTop !== undefined) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "awrel-scroll-top";
-            btn.setAttribute("aria-label", "Scroll to top");
-            btn.innerHTML = `
-                <svg class="awrel-scroll-ring" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
-                    <circle class="awrel-scroll-ring-track" cx="20" cy="20" r="18" />
-                    <circle class="awrel-scroll-ring-fill" cx="20" cy="20" r="18" />
-                </svg>
-                <svg class="awrel-scroll-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd"/>
-                </svg>
-            `;
-            document.body.appendChild(btn);
-
-            const ringFill = btn.querySelector(".awrel-scroll-ring-fill");
             const circumference = 2 * Math.PI * 18;
-            ringFill.style.strokeDasharray = String(circumference);
-            ringFill.style.strokeDashoffset = String(circumference);
-
+            let btn = null;
+            let ringFill = null;
             let ticking = false;
+
+            function getScrollState() {
+                const winTop = window.scrollY || document.documentElement.scrollTop || 0;
+                const winMax = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+                const mainEl = document.querySelector(".fi-main-ctn");
+                if (mainEl && mainEl.scrollTop > 0) {
+                    return { top: mainEl.scrollTop, max: mainEl.scrollHeight - mainEl.clientHeight, target: mainEl };
+                }
+                return { top: winTop, max: winMax, target: window };
+            }
+
             function updateScrollProgress() {
                 ticking = false;
-                const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-                const docHeight =
-                    document.documentElement.scrollHeight - document.documentElement.clientHeight;
-                const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollTop / docHeight)) : 0;
+                if (!btn || !ringFill) return;
+                const { top, max } = getScrollState();
+                const ratio = max > 0 ? Math.min(1, Math.max(0, top / max)) : 0;
 
-                btn.classList.toggle("is-visible", scrollTop > 260);
+                btn.classList.toggle("is-visible", top > 240);
                 ringFill.style.strokeDashoffset = String(circumference * (1 - ratio));
             }
 
-            window.addEventListener(
-                "scroll",
-                () => {
-                    if (!ticking) {
-                        ticking = true;
-                        requestAnimationFrame(updateScrollProgress);
-                    }
-                },
-                { passive: true },
-            );
+            const onScroll = () => {
+                if (!ticking) {
+                    ticking = true;
+                    requestAnimationFrame(updateScrollProgress);
+                }
+            };
 
-            btn.addEventListener("click", () => {
-                window.scrollTo({
-                    top: 0,
-                    behavior: prefersReducedMotion() ? "auto" : "smooth",
+            function ensureScrollToTopButton() {
+                if (btn && btn.isConnected) return;
+                btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "awrel-scroll-top";
+                btn.setAttribute("aria-label", "Scroll to top");
+                btn.innerHTML = `
+                    <svg class="awrel-scroll-ring" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+                        <circle class="awrel-scroll-ring-track" cx="20" cy="20" r="18" />
+                        <circle class="awrel-scroll-ring-fill" cx="20" cy="20" r="18" />
+                    </svg>
+                    <svg class="awrel-scroll-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd"/>
+                    </svg>
+                `;
+                ringFill = btn.querySelector(".awrel-scroll-ring-fill");
+                ringFill.style.strokeDasharray = String(circumference);
+                ringFill.style.strokeDashoffset = String(circumference);
+                btn.addEventListener("click", () => {
+                    const { target } = getScrollState();
+                    target.scrollTo({
+                        top: 0,
+                        behavior: prefersReducedMotion() ? "auto" : "smooth",
+                    });
                 });
-            });
+                document.body.appendChild(btn);
+                document.querySelector(".fi-main-ctn")?.addEventListener("scroll", onScroll, { passive: true });
+                updateScrollProgress();
+            }
+
+            window.addEventListener("scroll", onScroll, { passive: true });
+            ensureScrollToTopButton();
+            document.addEventListener("livewire:navigated", ensureScrollToTopButton);
         }
 
         document.addEventListener("click", (e) => {
@@ -1044,7 +1199,8 @@
         }
 
         function navigateSpa(url) {
-            if (typeof Livewire !== "undefined" && typeof Livewire.navigate === "function") {
+            const panelUsesSpa = Boolean(document.querySelector("a[wire\\:navigate]"));
+            if (panelUsesSpa && typeof Livewire !== "undefined" && typeof Livewire.navigate === "function") {
                 Livewire.navigate(url);
             } else {
                 window.location.href = url;
@@ -1234,43 +1390,7 @@
             });
         }
 
-        // ── COLOR SHADE GENERATOR (for client-side live customizer) ──
-        function hexToRgbParts(hex) {
-            const clean = String(hex || "").replace("#", "").trim();
-            const full = clean.length === 3
-                ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
-                : clean;
-            if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
-            return [
-                parseInt(full.slice(0, 2), 16),
-                parseInt(full.slice(2, 4), 16),
-                parseInt(full.slice(4, 6), 16),
-            ];
-        }
-
-        function applyHexColorLive(hex) {
-            const rgb = hexToRgbParts(hex);
-            if (!rgb) return;
-            const [r, g, b] = rgb;
-            const stops = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
-            const shades = {};
-            stops.forEach((shade) => {
-                let nr, ng, nb;
-                if (shade <= 500) {
-                    const t = 1 - shade / 500;
-                    nr = Math.round(r + (255 - r) * t * 0.92);
-                    ng = Math.round(g + (255 - g) * t * 0.92);
-                    nb = Math.round(b + (255 - b) * t * 0.92);
-                } else {
-                    const t = (shade - 500) / 520;
-                    nr = Math.round(r * (1 - t));
-                    ng = Math.round(g * (1 - t));
-                    nb = Math.round(b * (1 - t));
-                }
-                shades[shade] = `rgb(${nr} ${ng} ${nb})`;
-            });
-            applyColorShades(shades);
-        }
+        // ── PRESETS & SERVER PERSISTENCE ──
 
         const QUICK_PRESETS = [
             { key: "nextjs-minimal", label: "Next.js Minimal", color: "#18181b", font: "Geist", topbar: "minimal", card: "bordered", density: "compact", radius: "lg", sidebar: "left-bar" },
@@ -1389,6 +1509,7 @@
                 persistThemeToServer(dbPatch);
             }
 
+            snapshotAwrelDataset();
             window.dispatchEvent(new CustomEvent("awrel-sync-drawer"));
         }
 
@@ -1843,15 +1964,16 @@
                 copyTimer = setTimeout(() => copyPill.classList.remove("is-visible"), 1100);
             }
 
+            // Capture phase required because Filament v5 copyable columns use x-on:click.prevent.stop
             document.addEventListener("click", (e) => {
-                const target = e.target.closest?.("[data-awrel-copy], .fi-ta-text-item-copyable, [x-on\\:click*='clipboard']");
+                const target = e.target.closest?.(".fi-copyable, [data-awrel-copy]");
                 if (!target) return;
                 const explicit = target.getAttribute("data-awrel-copy");
                 if (explicit && navigator.clipboard?.writeText) {
                     navigator.clipboard.writeText(explicit).catch(() => {});
                 }
                 showCopyPill(e.clientX, e.clientY);
-            });
+            }, true);
         }
     });
 })();

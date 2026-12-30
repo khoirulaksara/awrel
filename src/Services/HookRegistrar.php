@@ -2,6 +2,8 @@
 
 namespace Khoirulaksara\Awrel\Services;
 
+use Filament\Facades\Filament;
+use Filament\Panel;
 use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
@@ -10,7 +12,10 @@ use Khoirulaksara\Awrel\Helpers\ThemeSettings;
 
 class HookRegistrar
 {
-    public function __construct(protected AwrelPlugin $awrelPlugin) {}
+    public function __construct(
+        protected AwrelPlugin $awrelPlugin,
+        protected Panel $panel,
+    ) {}
 
     public function registerHooks(): void
     {
@@ -20,6 +25,14 @@ class HookRegistrar
         $this->registerEnvironmentBadge();
         $this->registerTopbarQuickControls();
         $this->registerCustomFooter();
+    }
+
+    /**
+     * Ensure hooks only emit output for the exact panel that registered this AwrelPlugin instance.
+     */
+    private function isCurrentPanel(): bool
+    {
+        return Filament::getCurrentPanel()?->getId() === $this->panel->getId();
     }
 
     /**
@@ -52,15 +65,26 @@ class HookRegistrar
     }
 
     /**
-     * Inject a single lightweight inline script in <head> that sets all active
-     * feature flags and surface mode attributes on <html> before first paint.
+     * Inject a lightweight panel-scoped inline script in <head> that marks
+     * <html data-awrel-theme="<panelId>"> and sets all active feature flags.
      */
     private function registerDatasetBootScript(): void
     {
         FilamentView::registerRenderHook(
             PanelsRenderHook::HEAD_START,
             function (): string {
-                $assignments = [];
+                if (! $this->isCurrentPanel()) {
+                    return '';
+                }
+
+                $panelId = e($this->panel->getId());
+                $assignments = [
+                    "d.awrelTheme='{$panelId}';",
+                ];
+
+                if ($this->awrelPlugin->hasLayoutOverrides()) {
+                    $assignments[] = "d.awrelLayoutOverrides='';";
+                }
 
                 foreach ($this->featureFlags() as $dataset => $isEnabledMethod) {
                     if ($this->awrelPlugin->{$isEnabledMethod}()) {
@@ -73,11 +97,12 @@ class HookRegistrar
                 $cardStyle = e(ThemeSettings::cardStyle());
                 $sidebarActive = e(ThemeSettings::sidebarActiveStyle());
                 $radius = e(ThemeSettings::borderRadius());
-                $primaryColor = e(ThemeSettings::primaryColor());
+                $primaryColor = e($this->awrelPlugin->resolvedPrimaryColor() ?? ThemeSettings::primaryColor());
                 $csrf = e(csrf_token());
                 $saveUrl = e(url('/awrel/theme-studio/save'));
                 $resetUrl = e(url('/awrel/theme-studio/reset'));
                 $tableViewsUrl = e(url('/awrel/table-views'));
+                $faviconUrl = e(ThemeSettings::faviconUrl() ?? '');
 
                 $assignments[] = "d.awrelDensity='{$density}';";
                 $assignments[] = "d.awrelTopbarStyle='{$topbarStyle}';";
@@ -89,10 +114,13 @@ class HookRegistrar
                 $assignments[] = "d.awrelSaveUrl='{$saveUrl}';";
                 $assignments[] = "d.awrelResetUrl='{$resetUrl}';";
                 $assignments[] = "d.awrelTableViewsUrl='{$tableViewsUrl}';";
+                if ($faviconUrl !== '') {
+                    $assignments[] = "d.awrelFaviconUrl='{$faviconUrl}';";
+                }
 
                 $body = implode('', $assignments);
 
-                return "<script data-navigate-once>(function(){var d=document.documentElement.dataset;{$body}})();</script>";
+                return "<script>(function(){var d=document.documentElement.dataset;{$body}})();</script>";
             },
         );
     }
@@ -101,25 +129,30 @@ class HookRegistrar
     {
         FilamentView::registerRenderHook(
             PanelsRenderHook::HEAD_END,
-            fn (): string => $this->renderHeadStyles(),
+            fn (): string => $this->isCurrentPanel() ? $this->renderHeadStyles() : '',
         );
     }
 
-    private function renderHeadStyles(): string
+    public function renderHeadStyles(): string
     {
-        $font = e(ThemeSettings::fontFamily());
+        $font = e($this->awrelPlugin->resolvedFont());
         $radiusCss = $this->radiusCssValue(ThemeSettings::borderRadius());
         $sidebarWidth = ThemeSettings::sidebarWidth();
 
-        return $this->fontLink($font)
+        $fontLink = $this->awrelPlugin->shouldManageFont() ? $this->fontLink($font) : '';
+        $fontFace = $this->awrelPlugin->shouldManageFont() ? $this->globalFontFace($font) : '';
+        $layoutCss = $this->awrelPlugin->hasLayoutOverrides()
+            ? $this->boxedLayoutCss().$this->sidebarPositionCss()
+            : '';
+
+        return $fontLink
             .$this->wrapStyle(
                 $this->rootVariables($font, $radiusCss, $sidebarWidth)
-                .$this->globalFontFace($font)
+                .$fontFace
                 .$this->borderRadiusRules()
                 .$this->logoCss()
                 .$this->loginCss()
-                .$this->boxedLayoutCss()
-                .$this->sidebarPositionCss()
+                .$layoutCss
                 .$this->stickyTableActionsCss()
                 .$this->tableEnhancementsCss(),
             )
@@ -172,12 +205,15 @@ class HookRegistrar
         string $radiusCss,
         int $sidebarWidth,
     ): string {
-        $primaryCss = $this->primaryColorCss();
+        $primaryCss = $this->awrelPlugin->shouldManageColors() ? $this->primaryColorCss() : '';
+        $fontVar = $this->awrelPlugin->shouldManageFont()
+            ? "--awrel-font-family: \"{$font}\", ui-sans-serif, system-ui, sans-serif;"
+            : '';
 
         return <<<CSS
 
-            :root {
-                --awrel-font-family: "{$font}", ui-sans-serif, system-ui, sans-serif;
+            html[data-awrel-theme] {
+                {$fontVar}
                 --awrel-sidebar-width: {$sidebarWidth}px;
                 --awrel-border-radius: {$radiusCss};
         {$primaryCss}
@@ -187,7 +223,7 @@ class HookRegistrar
 
     private function primaryColorCss(): string
     {
-        $primaryHex = ThemeSettings::primaryColor();
+        $primaryHex = $this->awrelPlugin->resolvedPrimaryColor() ?? ThemeSettings::primaryColor();
         $css = '';
 
         try {
@@ -239,7 +275,9 @@ class HookRegistrar
     {
         return <<<CSS
 
-            :root, html, body, .fi-body {
+            html[data-awrel-theme],
+            html[data-awrel-theme] body,
+            html[data-awrel-theme] .fi-body {
                 --font-sans: "{$font}", ui-sans-serif, system-ui, sans-serif !important;
                 --font-family-sans: "{$font}", ui-sans-serif, system-ui, sans-serif !important;
                 font-family: "{$font}", ui-sans-serif, system-ui, sans-serif !important;
@@ -251,19 +289,19 @@ class HookRegistrar
     {
         return <<<'CSS'
 
-            .fi-section:not(.fi-section-not-contained),
-            .fi-wi-stats-overview-stat,
-            .fi-ta-ctn,
-            .fi-dropdown-panel,
-            .fi-modal-window,
-            .fi-section-header,
-            .awrel-table-skeleton-header,
-            .awrel-skeleton-card {
+            html[data-awrel-theme] .fi-section:not(.fi-section-not-contained),
+            html[data-awrel-theme] .fi-wi-stats-overview-stat,
+            html[data-awrel-theme] .fi-ta-ctn,
+            html[data-awrel-theme] .fi-dropdown-panel,
+            html[data-awrel-theme] .fi-modal-window,
+            html[data-awrel-theme] .fi-section-header,
+            html[data-awrel-theme] .awrel-table-skeleton-header,
+            html[data-awrel-theme] .awrel-skeleton-card {
                 border-radius: var(--awrel-border-radius);
             }
-            .fi-input-wrp,
-            .fi-btn,
-            .badge {
+            html[data-awrel-theme] .fi-input-wrp,
+            html[data-awrel-theme] .fi-btn,
+            html[data-awrel-theme] .badge {
                 border-radius: min(var(--awrel-border-radius), 0.75rem);
             }
         CSS;
@@ -281,8 +319,8 @@ class HookRegistrar
         $monochromeCss = ThemeSettings::isLogoMonochromeTopbar()
             ? <<<CSS
 
-                html:not(.dark)[data-awrel-topbar-style="glass"] .fi-topbar .fi-logo,
-                html:not(.dark)[data-awrel-topbar-style="solid"] .fi-topbar .fi-logo {
+                html[data-awrel-theme][data-awrel-topbar-style="glass"] .fi-topbar .fi-logo,
+                html[data-awrel-theme][data-awrel-topbar-style="solid"] .fi-topbar .fi-logo {
                     -webkit-mask: url({$safeLogoUrl}) no-repeat center !important;
                     mask: url({$safeLogoUrl}) no-repeat center !important;
                     -webkit-mask-size: contain !important;
@@ -296,7 +334,7 @@ class HookRegistrar
 
         return <<<CSS
 
-            .fi-logo {
+            html[data-awrel-theme] .fi-logo {
                 background: url({$safeLogoUrl}) no-repeat center !important;
                 background-size: contain !important;
                 color: transparent !important;
@@ -305,11 +343,11 @@ class HookRegistrar
                 width: 130px !important;
                 height: 2rem !important;
             }
-            .fi-logo * {
+            html[data-awrel-theme] .fi-logo * {
                 display: none !important;
                 visibility: hidden !important;
             }
-            .fi-sidebar-header .fi-logo {
+            html[data-awrel-theme] .fi-sidebar-header .fi-logo {
                 width: 100% !important;
                 max-width: 180px !important;
                 height: 2.5rem !important;
@@ -333,16 +371,16 @@ class HookRegistrar
         if ($loginBgImageUrl) {
             $safeBg = e($loginBgImageUrl);
             $css .= <<<CSS
-                .fi-simple-layout {
+                html[data-awrel-theme] .fi-simple-layout {
                     background-image: url({$safeBg}) !important;
                     background-size: cover !important;
                     background-position: center !important;
                 }
-                .fi-simple-layout .fi-simple-main {
+                html[data-awrel-theme] .fi-simple-layout .fi-simple-main {
                     background: rgba(255, 255, 255, 0.9) !important;
                     backdrop-filter: blur(12px) !important;
                 }
-                .dark .fi-simple-layout .fi-simple-main {
+                html[data-awrel-theme].dark .fi-simple-layout .fi-simple-main {
                     background: rgba(17, 24, 39, 0.9) !important;
                 }
             CSS;
@@ -351,7 +389,7 @@ class HookRegistrar
         if ($loginBgColor) {
             $safeColor = e($loginBgColor);
             $css .= <<<CSS
-                .fi-simple-layout {
+                html[data-awrel-theme] .fi-simple-layout {
                     background-color: {$safeColor} !important;
                 }
             CSS;
@@ -360,12 +398,12 @@ class HookRegistrar
         if ($loginLayout === 'split') {
             $css .= <<<'CSS'
                 @media (min-width: 1024px) {
-                    .fi-simple-layout {
+                    html[data-awrel-theme] .fi-simple-layout {
                         flex-direction: row !important;
                         align-items: stretch !important;
                         min-height: 100vh !important;
                     }
-                    .fi-simple-layout::before {
+                    html[data-awrel-theme] .fi-simple-layout::before {
                         content: '' !important;
                         display: block !important;
                         flex: 1.2 !important;
@@ -375,10 +413,10 @@ class HookRegistrar
                         background-position: center !important;
                         border-right: 1px solid rgba(229, 231, 235, 0.8) !important;
                     }
-                    .dark .fi-simple-layout::before {
+                    html[data-awrel-theme].dark .fi-simple-layout::before {
                         border-right-color: rgba(55, 65, 81, 0.4) !important;
                     }
-                    .fi-simple-main-ctn {
+                    html[data-awrel-theme] .fi-simple-main-ctn {
                         flex: 1 !important;
                         background: white !important;
                         display: flex !important;
@@ -386,10 +424,10 @@ class HookRegistrar
                         justify-content: center !important;
                         padding: 2rem !important;
                     }
-                    .dark .fi-simple-main-ctn {
+                    html[data-awrel-theme].dark .fi-simple-main-ctn {
                         background: var(--color-gray-950) !important;
                     }
-                    .fi-simple-main {
+                    html[data-awrel-theme] .fi-simple-main {
                         max-width: 28rem !important;
                         width: 100% !important;
                         box-shadow: none !important;
@@ -413,12 +451,12 @@ class HookRegistrar
         return <<<'CSS'
 
             /* Boxed Layout */
-            .fi-main {
+            html[data-awrel-theme] .fi-main {
                 max-width: 80rem !important;
                 margin-left: auto !important;
                 margin-right: auto !important;
             }
-            .fi-main-ctn {
+            html[data-awrel-theme] .fi-main-ctn {
                 max-width: 100%;
                 overflow-x: hidden;
             }
@@ -434,31 +472,31 @@ class HookRegistrar
         return <<<'CSS'
 
             /* Sidebar Right */
-            .fi-layout > *:has(.fi-sidebar) {
+            html[data-awrel-theme] .fi-layout > *:has(.fi-sidebar) {
                 order: 1 !important;
             }
-            .fi-sidebar {
+            html[data-awrel-theme] .fi-sidebar {
                 left: auto !important;
                 right: 0 !important;
             }
-            .fi-sidebar.fi-sidebar-open {
+            html[data-awrel-theme] .fi-sidebar.fi-sidebar-open {
                 border-left: 1px solid var(--color-gray-200) !important;
                 border-right: none !important;
             }
-            .dark .fi-sidebar.fi-sidebar-open {
+            html[data-awrel-theme].dark .fi-sidebar.fi-sidebar-open {
                 border-left-color: var(--color-gray-800) !important;
                 border-right: none !important;
             }
-            .fi-main-ctn {
+            html[data-awrel-theme] .fi-main-ctn {
                 order: 0 !important;
             }
-            .fi-layout {
+            html[data-awrel-theme] .fi-layout {
                 display: flex !important;
                 flex-direction: row !important;
             }
 
             @media (min-width: 1024px) {
-                .fi-main-ctn-sidebar-open .fi-topbar-collapse-sidebar-btn-ctn {
+                html[data-awrel-theme] .fi-main-ctn-sidebar-open .fi-topbar-collapse-sidebar-btn-ctn {
                     left: auto !important;
                     right: 0.75rem !important;
                     transform: translateY(-50%) !important;
@@ -475,26 +513,26 @@ class HookRegistrar
 
         return <<<'CSS'
 
-            /* Sticky Table Actions (injected at HEAD_END for guaranteed cascade over Filament app.css) */
-            .fi-ta-ctn,
-            [data-awrel-sticky-table] .fi-ta-ctn {
+            /* Sticky Table Actions (panel-scoped) */
+            html[data-awrel-theme] .fi-ta-ctn,
+            html[data-awrel-theme] [data-awrel-sticky-table] .fi-ta-ctn {
                 content-visibility: visible !important;
                 contain: none !important;
                 min-width: 0 !important;
                 max-width: 100% !important;
             }
-            .fi-ta-content-ctn {
+            html[data-awrel-theme] .fi-ta-content-ctn {
                 overflow-x: auto !important;
                 max-width: 100% !important;
                 position: relative !important;
                 scrollbar-width: thin;
             }
-            .fi-ta-table {
+            html[data-awrel-theme] .fi-ta-table {
                 border-collapse: separate !important;
                 border-spacing: 0 !important;
             }
-            .fi-ta-table td.fi-ta-cell:has(.fi-ta-actions),
-            .fi-ta-table td.fi-ta-actions-cell {
+            html[data-awrel-theme] .fi-ta-table td.fi-ta-cell:has(.fi-ta-actions),
+            html[data-awrel-theme] .fi-ta-table td.fi-ta-actions-cell {
                 position: sticky !important;
                 right: 0 !important;
                 z-index: 10 !important;
@@ -502,32 +540,32 @@ class HookRegistrar
                 background-color: #ffffff !important;
                 box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.08) !important;
             }
-            .dark .fi-ta-table td.fi-ta-cell:has(.fi-ta-actions),
-            .dark .fi-ta-table td.fi-ta-actions-cell {
+            html[data-awrel-theme].dark .fi-ta-table td.fi-ta-cell:has(.fi-ta-actions),
+            html[data-awrel-theme].dark .fi-ta-table td.fi-ta-actions-cell {
                 background-color: color-mix(in srgb, var(--primary-900, #111827), #111827 80%) !important;
                 box-shadow: -8px 0 14px -4px rgba(0, 0, 0, 0.45) !important;
             }
-            .fi-ta-table tr:hover td.fi-ta-cell:has(.fi-ta-actions),
-            .fi-ta-table tr:hover td.fi-ta-actions-cell {
+            html[data-awrel-theme] .fi-ta-table tr:hover td.fi-ta-cell:has(.fi-ta-actions),
+            html[data-awrel-theme] .fi-ta-table tr:hover td.fi-ta-actions-cell {
                 background-color: var(--color-gray-50, #f9fafb) !important;
             }
-            .dark .fi-ta-table tr:hover td.fi-ta-cell:has(.fi-ta-actions),
-            .dark .fi-ta-table tr:hover td.fi-ta-actions-cell {
+            html[data-awrel-theme].dark .fi-ta-table tr:hover td.fi-ta-cell:has(.fi-ta-actions),
+            html[data-awrel-theme].dark .fi-ta-table tr:hover td.fi-ta-actions-cell {
                 background-color: color-mix(in srgb, var(--primary-800, #1f2937), #111827 72%) !important;
             }
-            .fi-ta-table th.fi-ta-actions-header-cell {
+            html[data-awrel-theme] .fi-ta-table th.fi-ta-actions-header-cell {
                 position: sticky !important;
                 right: 0 !important;
                 z-index: 11 !important;
                 background-color: var(--color-gray-50, #f9fafb) !important;
                 box-shadow: -8px 0 12px -4px rgba(0, 0, 0, 0.08) !important;
             }
-            .dark .fi-ta-table th.fi-ta-actions-header-cell {
+            html[data-awrel-theme].dark .fi-ta-table th.fi-ta-actions-header-cell {
                 background-color: color-mix(in srgb, var(--primary-950, #111827), #111827 88%) !important;
                 box-shadow: -8px 0 14px -4px rgba(0, 0, 0, 0.45) !important;
             }
-            .fi-ta-table td.fi-ta-cell:has(.fi-ta-actions)::before,
-            .fi-ta-table th.fi-ta-actions-header-cell::before {
+            html[data-awrel-theme] .fi-ta-table td.fi-ta-cell:has(.fi-ta-actions)::before,
+            html[data-awrel-theme] .fi-ta-table th.fi-ta-actions-header-cell::before {
                 display: none !important;
             }
         CSS;
@@ -541,10 +579,10 @@ class HookRegistrar
             $css .= <<<'CSS'
 
                 /* Striped Table Rows */
-                .fi-ta-table tbody tr:nth-child(even) {
+                html[data-awrel-theme] .fi-ta-table tbody tr:nth-child(even) {
                     background-color: rgba(15, 23, 42, 0.025) !important;
                 }
-                .dark .fi-ta-table tbody tr:nth-child(even) {
+                html[data-awrel-theme].dark .fi-ta-table tbody tr:nth-child(even) {
                     background-color: rgba(255, 255, 255, 0.025) !important;
                 }
             CSS;
@@ -554,13 +592,13 @@ class HookRegistrar
             $css .= <<<'CSS'
 
                 /* Table Row Hover Glow */
-                .fi-ta-table tbody tr {
+                html[data-awrel-theme] .fi-ta-table tbody tr {
                     transition: background-color 120ms ease;
                 }
-                .fi-ta-table tbody tr:hover {
+                html[data-awrel-theme] .fi-ta-table tbody tr:hover {
                     background-color: color-mix(in srgb, var(--color-primary-500, #f59e0b) 7%, transparent) !important;
                 }
-                .dark .fi-ta-table tbody tr:hover {
+                html[data-awrel-theme].dark .fi-ta-table tbody tr:hover {
                     background-color: color-mix(in srgb, var(--color-primary-500, #f59e0b) 11%, transparent) !important;
                 }
             CSS;
@@ -587,7 +625,7 @@ class HookRegistrar
         FilamentView::registerRenderHook(
             PanelsRenderHook::TOPBAR_BEFORE,
             function (): string {
-                if (! ThemeSettings::isAnnouncementEnabled()) {
+                if (! $this->isCurrentPanel() || ! ThemeSettings::isAnnouncementEnabled()) {
                     return '';
                 }
 
@@ -620,7 +658,7 @@ class HookRegistrar
         FilamentView::registerRenderHook(
             PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
             function (): string {
-                if (! $this->awrelPlugin->isEnvironmentBadgeEnabled()) {
+                if (! $this->isCurrentPanel() || ! $this->awrelPlugin->isEnvironmentBadgeEnabled()) {
                     return '';
                 }
 
@@ -647,6 +685,10 @@ class HookRegistrar
         FilamentView::registerRenderHook(
             PanelsRenderHook::USER_MENU_BEFORE,
             function (): string {
+                if (! $this->isCurrentPanel()) {
+                    return '';
+                }
+
                 $buttons = '';
 
                 if ($this->awrelPlugin->isCommandPaletteEnabled()) {
@@ -681,11 +723,11 @@ class HookRegistrar
                     HTML;
                 }
 
-                if ($this->awrelPlugin->isQuickThemeSwitcherEnabled()) {
+                if ($this->awrelPlugin->isQuickThemeSwitcherEnabled() && $this->panel->hasDarkMode()) {
                     $buttons .= <<<'HTML'
                         <button type="button" class="awrel-topbar-quick-btn" data-awrel-toggle-theme title="Switch Light / Dark Mode (Alt+Shift+D)" aria-label="Toggle color mode">
                             <svg class="awrel-icon-sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true">
-                                <path d="M10 2a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 2zM10 15a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 15zM10 7a3 3 0 100 6 3 3 0 000-6zM15.657 5.404a.75.75 0 10-1.06-1.06l-1.061 1.06a.75.75 0 001.06 1.06l1.06-1.06zM6.464 14.596a.75.75 0 10-1.06-1.06l-1.06 1.06a.75.75 0 001.06 1.06l1.06-1.06zM18 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 0118 10zM5 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 015 10zM14.596 15.657a.75.75 0 001.06-1.06l-1.06-1.061a.75.75 0 10-1.06 1.06l1.06 1.06zM5.404 6.464a.75.75 0 001.06-1.06l-1.06-1.06a.75.75 0 10-1.061 1.06l1.06 1.06z" />
+                                <path d="M10 2a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 2zM10 15a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 15zM10 7a3 3 0 100 6 3 3 0 000-6zM15.657 5.404a.75.75 0 10-1.06-1.06l-1.061 1.06a.75.75 0 001.06 1.06l1.06-1.06zM6.464 14.596a.75.75 0 10-1.06-1.06l-1.06 1.06a.75.75 0 001.06 1.06l1.06-1.06zM18 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 0118 10zM5 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 015 10zM14.596 15.657a.75.75 0 001.06-1.06l-1.06-1.061a.75.75 0 10-1.06 1.06l1.06 1.06zM5.404 6.464a.75.75 0 001.06-1.06l-1.06-1.06a.75.75 0 10-1.06 1.06l1.06 1.06z" />
                             </svg>
                             <svg class="awrel-icon-moon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true">
                                 <path fill-rule="evenodd" d="M7.455 2.004a.75.75 0 01.26.77 7 7 0 009.958 7.967.75.75 0 011.067.853A8.5 8.5 0 116.647 1.921a.75.75 0 01.808.083z" clip-rule="evenodd" />
@@ -708,6 +750,10 @@ class HookRegistrar
         FilamentView::registerRenderHook(
             PanelsRenderHook::FOOTER,
             function (): string {
+                if (! $this->isCurrentPanel()) {
+                    return '';
+                }
+
                 $text = ThemeSettings::footerText();
                 if (! $text) {
                     return '';

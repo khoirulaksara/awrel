@@ -53,6 +53,10 @@ class ThemeSettings
         'sidebar_active_style',
         'sidebar_width',
         'brand_name',
+        'site_tagline',
+        'meta_description',
+        'support_email',
+        'contact_phone',
         'logo_path',
         'logo_monochrome_topbar',
         'favicon_path',
@@ -109,9 +113,13 @@ class ThemeSettings
 
         $defaults = static::defaults();
 
-        $cached = Cache::get(self::CACHE_KEY);
-        if (is_array($cached)) {
-            return static::$settings = array_merge($defaults, $cached);
+        try {
+            $cached = Cache::get(self::CACHE_KEY);
+            if (is_array($cached)) {
+                return static::$settings = array_merge($defaults, $cached);
+            }
+        } catch (\Throwable) {
+            // Cache facade/store unavailable during early bootstrap or unit tests.
         }
 
         try {
@@ -274,7 +282,7 @@ class ThemeSettings
 
     public static function isSpaModeEnabled(): bool
     {
-        return (bool) static::get('spa_mode', true);
+        return (bool) static::get('spa_mode', false);
     }
 
     public static function isSpaPrefetchEnabled(): bool
@@ -488,6 +496,34 @@ class ThemeSettings
         return is_string($name) && trim($name) !== '' ? trim($name) : null;
     }
 
+    public static function siteTagline(): ?string
+    {
+        $val = static::get('site_tagline');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
+    }
+
+    public static function metaDescription(): ?string
+    {
+        $val = static::get('meta_description');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
+    }
+
+    public static function supportEmail(): ?string
+    {
+        $val = static::get('support_email');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
+    }
+
+    public static function contactPhone(): ?string
+    {
+        $val = static::get('contact_phone');
+
+        return is_string($val) && trim($val) !== '' ? trim($val) : null;
+    }
+
     public static function isLogoMonochromeTopbar(): bool
     {
         return (bool) static::get('logo_monochrome_topbar', false);
@@ -502,17 +538,7 @@ class ThemeSettings
 
     public static function faviconUrl(): ?string
     {
-        $path = static::faviconPath();
-
-        if (! $path) {
-            return null;
-        }
-
-        try {
-            return Storage::disk('public')->url($path);
-        } catch (\Throwable) {
-            return null;
-        }
+        return static::publicStorageUrl(static::faviconPath());
     }
 
     public static function logoPath(): ?string
@@ -524,17 +550,7 @@ class ThemeSettings
 
     public static function logoUrl(): ?string
     {
-        $path = static::logoPath();
-
-        if (! $path) {
-            return null;
-        }
-
-        try {
-            return Storage::disk('public')->url($path);
-        } catch (\Throwable) {
-            return null;
-        }
+        return static::publicStorageUrl(static::logoPath());
     }
 
     /*
@@ -564,14 +580,30 @@ class ThemeSettings
 
     public static function loginBackgroundImageUrl(): ?string
     {
-        $path = static::loginBackgroundImagePath();
+        return static::publicStorageUrl(static::loginBackgroundImagePath());
+    }
 
+    private static function publicStorageUrl(?string $path): ?string
+    {
         if (! $path) {
             return null;
         }
 
         try {
-            return Storage::disk('public')->url($path);
+            $disk = Storage::disk('public');
+            $url = $disk->url($path);
+            $fullPath = $disk->path($path);
+
+            if (is_file($fullPath)) {
+                $mtime = @filemtime($fullPath);
+                if (is_int($mtime)) {
+                    $separator = str_contains($url, '?') ? '&' : '?';
+
+                    return $url.$separator.'v='.$mtime;
+                }
+            }
+
+            return $url;
         } catch (\Throwable) {
             return null;
         }

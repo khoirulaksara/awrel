@@ -3,8 +3,10 @@
 namespace Khoirulaksara\Awrel;
 
 use Filament\Contracts\Plugin;
+use Filament\Facades\Filament;
 use Filament\Panel;
 use Filament\Support\Colors\Color;
+use Filament\Support\Facades\FilamentAsset;
 use Filament\Tables\Table;
 use Khoirulaksara\Awrel\Filament\Pages\ActivityLogPage;
 use Khoirulaksara\Awrel\Filament\Pages\LogViewerPage;
@@ -17,7 +19,7 @@ class AwrelPlugin implements Plugin
 {
     /**
      * When null, the DB/config settings control the feature.
-     * Set to true/false via fluent method to override DB settings.
+     * Set to true/false via fluent method to override DB settings per panel instance.
      */
     protected ?bool $faviconSpinnerEnabled = null;
 
@@ -73,6 +75,21 @@ class AwrelPlugin implements Plugin
 
     protected bool $logViewerPageEnabled = true;
 
+    protected bool $layoutOverridesEnabled = true;
+
+    protected bool $manageColors = true;
+
+    protected bool $manageFont = true;
+
+    protected bool $includeScripts = true;
+
+    protected ?bool $darkModeOverride = null;
+
+    /** @var array<string, mixed>|string|null */
+    protected array|string|null $customColors = null;
+
+    protected ?string $customFont = null;
+
     protected ?string $defaultPreset = null;
 
     public function getId(): string
@@ -80,9 +97,127 @@ class AwrelPlugin implements Plugin
         return 'awrel-theme';
     }
 
+    /**
+     * Always returns a fresh plugin instance so multi-panel apps and dynamic
+     * theme switchers (e.g. Nitpick) can configure each panel independently.
+     */
     public static function make(): static
     {
-        return app(static::class);
+        return new static();
+    }
+
+    /**
+     * Clean theme-only mode ideal for theme switchers (e.g. Nitpick) or secondary panels:
+     * applies scoped Awrel styling without extra pages, floating widgets, or layout hijacking.
+     */
+    public function themeOnly(bool $condition = true): static
+    {
+        if ($condition) {
+            $this->settingsPageEnabled = false;
+            $this->activityLogPageEnabled = false;
+            $this->systemToolsPageEnabled = false;
+            $this->logViewerPageEnabled = false;
+            $this->floatingCustomizerEnabled = false;
+            $this->commandPaletteEnabled = false;
+            $this->savedTableViewsEnabled = false;
+            $this->pinnedFavoritesEnabled = false;
+            $this->environmentBadgeEnabled = false;
+            $this->zenModeEnabled = false;
+            $this->quickThemeSwitcherEnabled = false;
+            $this->spaModeEnabled = false;
+            $this->layoutOverridesEnabled = false;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Configure a custom primary color hex or Filament color array for this panel instance.
+     * Pass false to let the panel or theme switcher manage colors exclusively.
+     *
+     * @param  array<string, mixed>|string|bool  $colors
+     */
+    public function colors(array|string|bool $colors): static
+    {
+        if ($colors === false) {
+            $this->manageColors = false;
+            $this->customColors = null;
+
+            return $this;
+        }
+
+        $this->manageColors = true;
+        $this->customColors = is_bool($colors) ? null : $colors;
+
+        return $this;
+    }
+
+    public function shouldManageColors(): bool
+    {
+        return $this->manageColors;
+    }
+
+    /**
+     * Configure a custom font family for this panel instance.
+     * Pass false to let the panel or theme switcher manage typography exclusively.
+     */
+    public function font(string|bool|null $font): static
+    {
+        if ($font === false) {
+            $this->manageFont = false;
+            $this->customFont = null;
+
+            return $this;
+        }
+
+        $this->manageFont = true;
+        $this->customFont = is_string($font) ? $font : null;
+
+        return $this;
+    }
+
+    public function shouldManageFont(): bool
+    {
+        return $this->manageFont;
+    }
+
+    public function resolvedFont(): string
+    {
+        return $this->customFont ?? ThemeSettings::fontFamily();
+    }
+
+    /**
+     * Control whether Awrel overrides panel layout (full-width, boxed, sidebar width/position).
+     * Disable for strict multi-theme compatibility.
+     */
+    public function layoutOverrides(bool $condition = true): static
+    {
+        $this->layoutOverridesEnabled = $condition;
+
+        return $this;
+    }
+
+    public function hasLayoutOverrides(): bool
+    {
+        return $this->layoutOverridesEnabled;
+    }
+
+    /**
+     * Respect or override dark mode support on this panel.
+     * When null (default), Awrel honors the panel's own darkMode() configuration.
+     */
+    public function darkMode(?bool $condition = true): static
+    {
+        $this->darkModeOverride = $condition;
+
+        return $this;
+    }
+
+    public function scripts(bool $condition = true): static
+    {
+        $this->includeScripts = $condition;
+
+        return $this;
     }
 
     public function settingsPage(bool $condition = true): static
@@ -156,7 +291,7 @@ class AwrelPlugin implements Plugin
         return $this->loadingBarEnabled ?? ThemeSettings::isLoadingBarEnabled();
     }
 
-    public function spaMode(bool $condition = true, bool $prefetch = true): static
+    public function spaMode(bool $condition = true, bool $prefetch = false): static
     {
         $this->spaModeEnabled = $condition;
         $this->spaPrefetchEnabled = $prefetch;
@@ -416,6 +551,19 @@ class AwrelPlugin implements Plugin
         return $pages;
     }
 
+    public function resolvedPrimaryColor(): ?string
+    {
+        if (! $this->manageColors) {
+            return null;
+        }
+
+        if (is_string($this->customColors) && $this->customColors !== '') {
+            return $this->customColors;
+        }
+
+        return ThemeSettings::primaryColor();
+    }
+
     public function register(Panel $panel): void
     {
         if ($this->defaultPreset !== null) {
@@ -429,18 +577,30 @@ class AwrelPlugin implements Plugin
             $panel->pages($this->getPages());
         }
 
+        if ($this->darkModeOverride !== null) {
+            $panel->darkMode($this->darkModeOverride);
+        }
+
         try {
-            $primaryColor = ThemeSettings::primaryColor();
-            if ($primaryColor !== '') {
-                $panel->colors([
-                    'primary' => Color::hex($primaryColor),
-                ]);
+            if ($this->manageColors) {
+                if (is_array($this->customColors)) {
+                    $panel->colors($this->customColors);
+                } else {
+                    $primaryColor = $this->resolvedPrimaryColor();
+                    if ($primaryColor !== null && $primaryColor !== '') {
+                        $panel->colors([
+                            'primary' => Color::hex($primaryColor),
+                        ]);
+                    }
+                }
             }
 
-            $panel->sidebarWidth(ThemeSettings::sidebarWidth().'px');
+            if ($this->layoutOverridesEnabled) {
+                $panel->sidebarWidth(ThemeSettings::sidebarWidth().'px');
 
-            if (ThemeSettings::isHorizontalNavigation()) {
-                $panel->topNavigation(true);
+                if (ThemeSettings::isHorizontalNavigation()) {
+                    $panel->topNavigation(true);
+                }
             }
 
             if ($this->isSpaModeEnabled()) {
@@ -461,9 +621,21 @@ class AwrelPlugin implements Plugin
 
     public function boot(Panel $panel): void
     {
-        (new HookRegistrar($this))->registerHooks();
+        // Panel-scoped asset registration: only loaded when THIS panel boots AwrelPlugin.
+        FilamentAsset::register(
+            AwrelThemeServiceProvider::assets($this->includeScripts),
+            AwrelThemeServiceProvider::assetPackageName(),
+        );
 
-        Table::configureUsing(function (Table $table): void {
+        (new HookRegistrar($this, $panel))->registerHooks();
+
+        $panelId = $panel->getId();
+
+        Table::configureUsing(function (Table $table) use ($panelId): void {
+            if (Filament::getCurrentPanel()?->getId() !== $panelId) {
+                return;
+            }
+
             if ($this->isStickyTableActionsEnabled()) {
                 $table->extraAttributes(['data-awrel-sticky-table' => 'true'], merge: true);
             }

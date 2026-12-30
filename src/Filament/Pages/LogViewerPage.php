@@ -19,9 +19,9 @@ class LogViewerPage extends Page
 
     protected static ?string $title = 'Log Viewer';
 
-    protected ?string $heading = 'Laravel Log Viewer';
+    protected ?string $heading = 'Log Viewer';
 
-    protected ?string $subheading = 'Inspect recent application logs, filter by severity, and search stack traces safely.';
+    protected ?string $subheading = 'Recent entries from storage/logs.';
 
     public string $selectedFile = 'laravel.log';
 

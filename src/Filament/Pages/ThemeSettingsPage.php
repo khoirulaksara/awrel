@@ -80,110 +80,103 @@ class ThemeSettingsPage extends Page implements HasForms
 
         ThemeSettings::applyPreset($presetKey);
         AwrelActivity::log('theme.preset_applied', 'Applied theme preset: '.($preset['label'] ?? $presetKey));
-        $this->form->fill(ThemeSettings::all());
-        $this->dispatchLivePreview(ThemeSettings::all());
 
         Notification::make()
             ->title('Preset applied: '.($preset['label'] ?? $presetKey))
             ->body('Theme settings have been updated and saved.')
             ->success()
             ->send();
+
+        $this->redirect($this->redirectUrlWithActiveTab(), navigate: false);
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->schema([
             Tabs::make('Theme Settings')
+                ->persistTabInQueryString()
                 ->tabs([
                     Tab::make('General')
                         ->icon('heroicon-m-cog-6-tooth')
                         ->columns(2)
                         ->schema([
                             Toggle::make('favicon_spinner')
-                                ->label('Animated Favicon Spinner')
-                                ->helperText('Spinner in browser tab on navigation.'),
+                                ->label('Favicon Spinner')
+                                ->helperText('Show spinner in browser tab while loading.'),
                             Toggle::make('sticky_table_actions')
                                 ->label('Sticky Table Actions')
-                                ->helperText('Pin actions column on table horizontal scroll.'),
-                            Toggle::make('spa_mode')
-                                ->label('SPA Navigation (No Full Reload)')
-                                ->helperText('Instant page switching via Livewire wire:navigate.')
-                                ->default(true),
-                            Toggle::make('spa_prefetch')
-                                ->label('Hover Prefetching (Production Only)')
-                                ->helperText('Preload menu pages on hover. Best kept off on local single-worker PHP servers to avoid session lock queues.')
-                                ->default(false),
+                                ->helperText('Keep table actions column pinned on horizontal scroll.'),
                             Toggle::make('quick_theme_switcher')
-                                ->label('Quick Dark/Light Button in Topbar')
-                                ->helperText('1-click color mode toggle right in the top navigation bar.')
+                                ->label('Topbar Theme Toggle')
+                                ->helperText('Show dark/light toggle button in topbar.')
                                 ->default(true),
                             Toggle::make('page_transition')
                                 ->label('Page Transition')
-                                ->helperText('Smooth fade transition when navigating between pages.')
+                                ->helperText('Subtle fade when switching pages.')
                                 ->default(true),
                             Toggle::make('button_submit_loading')
-                                ->label('Button Submit Loading')
-                                ->helperText('Show a spinner inside action buttons while Livewire requests run.')
+                                ->label('Button Loading Spinner')
+                                ->helperText('Show spinner on buttons during Livewire requests.')
                                 ->default(true),
                             Toggle::make('unsaved_changes_guard')
-                                ->label('Unsaved Changes Guard')
-                                ->helperText('Warn before leaving a form page with unsaved changes.')
+                                ->label('Unsaved Changes Warning')
+                                ->helperText('Confirm before leaving a modified form.')
                                 ->default(true),
                             Toggle::make('zen_mode')
-                                ->label('Zen Focus Mode')
-                                ->helperText('Toggle distraction-free workspace with Alt+Shift+Z.')
+                                ->label('Zen Mode')
+                                ->helperText('Hide sidebar and topbar with Alt+Shift+Z.')
                                 ->default(true),
                             Toggle::make('keyboard_shortcuts')
-                                ->label('Keyboard Shortcuts Overlay')
-                                ->helperText('Press ? anywhere to open the keyboard shortcuts guide.')
+                                ->label('Shortcuts Dialog')
+                                ->helperText('Press ? to view available shortcuts.')
                                 ->default(true),
                             Toggle::make('scroll_to_top')
-                                ->label('Scroll-to-Top Progress Button')
-                                ->helperText('Floating scroll-to-top button with reading progress ring.')
+                                ->label('Scroll-to-Top Button')
+                                ->helperText('Show back-to-top button with scroll progress.')
                                 ->default(true),
                             Toggle::make('offline_banner')
-                                ->label('Offline / Reconnected Banner')
-                                ->helperText('Display connectivity status banner when offline or back online.')
+                                ->label('Offline Banner')
+                                ->helperText('Notify when internet connection drops.')
                                 ->default(true),
                             Toggle::make('toast_countdown')
-                                ->label('Toast Countdown Bar')
-                                ->helperText('Animated progress bar inside Filament toast notifications.')
+                                ->label('Toast Progress Bar')
+                                ->helperText('Show countdown bar inside notifications.')
                                 ->default(true),
                             Toggle::make('environment_badge')
                                 ->label('Environment Badge')
-                                ->helperText('Show a LOCAL / STAGING / TESTING badge in the topbar when not in production.')
+                                ->helperText('Show LOCAL/STAGING badge outside production.')
                                 ->default(true),
                             Toggle::make('table_striped_rows')
                                 ->label('Striped Table Rows')
-                                ->helperText('Subtle alternating row shading for easier horizontal scanning.')
+                                ->helperText('Alternate row background color in tables.')
                                 ->default(false),
                             Toggle::make('table_hover_highlight')
-                                ->label('Table Row Hover Glow')
-                                ->helperText('Subtle primary-tinted highlight when hovering over table rows.')
+                                ->label('Table Row Highlight')
+                                ->helperText('Highlight table rows on hover.')
                                 ->default(true),
                             Toggle::make('click_to_copy_feedback')
-                                ->label('Click-to-Copy Floating Pill')
-                                ->helperText('Show an instant "Copied!" pill near the cursor when copying table values.')
+                                ->label('Copy Feedback Pill')
+                                ->helperText('Show "Copied!" tooltip on copyable cells.')
                                 ->default(true),
                             Toggle::make('floating_customizer')
-                                ->label('Floating Live Theme Customizer')
-                                ->helperText('Slide-over theme studio drawer accessible on every page.')
+                                ->label('Theme Studio Drawer')
+                                ->helperText('Floating theme customizer button on the right edge.')
                                 ->default(true),
                             Toggle::make('command_palette')
-                                ->label('Quick Command Palette (Ctrl/⌘ + J)')
-                                ->helperText('Raycast-style fuzzy command launcher for pages, presets, and actions.')
+                                ->label('Command Palette (Ctrl/⌘ + J)')
+                                ->helperText('Quick search for pages, presets, and actions.')
                                 ->default(true),
                             Toggle::make('ambient_gradient')
-                                ->label('Ambient Mesh Gradient Aura')
-                                ->helperText('Subtle primary-tinted radial aura at the top of the workspace.')
+                                ->label('Top Ambient Glow')
+                                ->helperText('Subtle primary radial tint at top of page.')
                                 ->default(true),
                             Toggle::make('saved_table_views')
-                                ->label('Saved Table Views (Filter Sets)')
-                                ->helperText('Save and switch named filter/search/sort presets on every Filament table.')
+                                ->label('Saved Table Views')
+                                ->helperText('Save filter and sort presets above tables.')
                                 ->default(true),
                             Toggle::make('pinned_favorites')
-                                ->label('Pinned Favorites & Recent Pages')
-                                ->helperText('Star favorite pages in the topbar and jump to recent pages in Command Palette.')
+                                ->label('Pinned Favorites & Recent')
+                                ->helperText('Star favorite pages and track recent visits.')
                                 ->default(true),
                         ]),
                     Tab::make('Appearance')
@@ -331,9 +324,34 @@ class ThemeSettingsPage extends Page implements HasForms
                                 ->native(false)
                                 ->default('primary'),
                             TextInput::make('footer_text')
-                                ->label('Custom Footer Text')
-                                ->placeholder('© {year} Your Company. All rights reserved.')
-                                ->helperText('Supports {year} placeholder. Leave empty to hide the footer.')
+                                ->label('Footer Text')
+                                ->placeholder('© {year} Your Company.')
+                                ->helperText('Supports {year} placeholder.')
+                                ->columnSpanFull(),
+                        ]),
+                    Tab::make('Site & SEO')
+                        ->icon('heroicon-m-globe-alt')
+                        ->columns(2)
+                        ->schema([
+                            TextInput::make('site_tagline')
+                                ->label('Site Tagline')
+                                ->placeholder('Short description of your site')
+                                ->maxLength(160),
+                            TextInput::make('support_email')
+                                ->label('Support Email')
+                                ->email()
+                                ->placeholder('support@example.com')
+                                ->maxLength(120),
+                            TextInput::make('contact_phone')
+                                ->label('Contact Phone')
+                                ->tel()
+                                ->placeholder('+62 812-0000-0000')
+                                ->maxLength(40),
+                            Textarea::make('meta_description')
+                                ->label('Default Meta Description')
+                                ->rows(3)
+                                ->maxLength(320)
+                                ->placeholder('Used for SEO meta tags on public pages.')
                                 ->columnSpanFull(),
                         ]),
                     Tab::make('Login')
@@ -423,13 +441,24 @@ class ThemeSettingsPage extends Page implements HasForms
 
         ThemeSettings::save($data);
         AwrelActivity::log('theme.saved', 'Saved Awrel theme settings.');
-        $this->dispatchLivePreview(ThemeSettings::all());
 
         Notification::make()
-            ->title('Settings saved successfully.')
-            ->body('Your Awrel theme configuration is now live.')
+            ->title('Settings saved.')
             ->success()
             ->send();
+
+        $this->redirect($this->redirectUrlWithActiveTab(), navigate: false);
+    }
+
+    private function redirectUrlWithActiveTab(): string
+    {
+        $referer = request()->header('Referer');
+
+        if (is_string($referer) && str_contains($referer, static::getUrl())) {
+            return $referer;
+        }
+
+        return static::getUrl();
     }
 
     /**
@@ -477,13 +506,12 @@ class ThemeSettingsPage extends Page implements HasForms
                         return;
                     }
 
-                    $this->form->fill(ThemeSettings::all());
-                    $this->dispatchLivePreview(ThemeSettings::all());
-
                     Notification::make()
                         ->title('Theme imported successfully.')
                         ->success()
                         ->send();
+
+                    $this->redirect(static::getUrl(), navigate: false);
                 }),
             Action::make('resetDefaults')
                 ->label('Reset Defaults')
@@ -494,13 +522,13 @@ class ThemeSettingsPage extends Page implements HasForms
                 ->modalDescription('This will restore all colors, typography, surfaces, and layout preferences to their default values.')
                 ->action(function (): void {
                     ThemeSettings::reset();
-                    $this->form->fill(ThemeSettings::all());
-                    $this->dispatchLivePreview(ThemeSettings::all());
 
                     Notification::make()
                         ->title('Theme reset to defaults.')
                         ->success()
                         ->send();
+
+                    $this->redirect(static::getUrl(), navigate: false);
                 }),
         ];
     }

@@ -49,15 +49,60 @@ class AwrelThemeServiceProvider extends PackageServiceProvider
             $this->publishes([
                 __DIR__.'/../public' => public_path('vendor/awrel'),
             ], 'awrel-public');
+
+            // Register assets in console ONLY so `php artisan filament:assets` can publish them.
+            // On web requests, assets are registered lazily per-panel inside AwrelPlugin::boot()
+            // so panels that do not enable AwrelPlugin receive zero Awrel CSS/JS side-effects.
+            FilamentAsset::register(
+                static::assets(),
+                static::assetPackageName(),
+            );
         }
 
-        FilamentAsset::register(
-            $this->getAssets(),
-            $this->getAssetPackageName(),
-        );
-
         $this->registerStudioRoutes();
-        $this->registerActivityListeners();
+
+        if (config('awrel.audit_auth_events', true)) {
+            $this->registerActivityListeners();
+        }
+    }
+
+    public static function assetPackageName(): string
+    {
+        return 'khoirulaksara/awrel';
+    }
+
+    /**
+     * @return array<Asset>
+     */
+    public static function assets(bool $includeScripts = true): array
+    {
+        $assets = [
+            Css::make(
+                'awrel-styles',
+                __DIR__.'/../resources/css/filament/admin/theme.css',
+            ),
+        ];
+
+        if ($includeScripts) {
+            $assets[] = Js::make(
+                'awrel-scripts',
+                __DIR__.'/../resources/js/dist/index.js',
+            );
+            $assets[] = AlpineComponent::make(
+                'awrel-color-picker',
+                __DIR__.'/../resources/js/dist/components/color-picker.js',
+            );
+            $assets[] = AlpineComponent::make(
+                'awrel-range-slider',
+                __DIR__.'/../resources/js/dist/components/range-slider.js',
+            );
+            $assets[] = AlpineComponent::make(
+                'awrel-settings-tabs',
+                __DIR__.'/../resources/js/dist/components/settings-tabs.js',
+            );
+        }
+
+        return $assets;
     }
 
     protected function registerActivityListeners(): void
@@ -191,40 +236,6 @@ class AwrelThemeServiceProvider extends PackageServiceProvider
                     return response()->json(['deleted' => $deleted > 0]);
                 })->name('awrel.table-views.destroy');
             });
-    }
-
-    protected function getAssetPackageName(): ?string
-    {
-        return 'khoirulaksara/awrel';
-    }
-
-    /**
-     * @return array<Asset>
-     */
-    protected function getAssets(): array
-    {
-        return [
-            Js::make(
-                'awrel-scripts',
-                __DIR__.'/../resources/js/dist/index.js',
-            ),
-            AlpineComponent::make(
-                'awrel-color-picker',
-                __DIR__.'/../resources/js/dist/components/color-picker.js',
-            ),
-            AlpineComponent::make(
-                'awrel-range-slider',
-                __DIR__.'/../resources/js/dist/components/range-slider.js',
-            ),
-            AlpineComponent::make(
-                'awrel-settings-tabs',
-                __DIR__.'/../resources/js/dist/components/settings-tabs.js',
-            ),
-            Css::make(
-                'awrel-styles',
-                __DIR__.'/../resources/css/filament/admin/theme.css',
-            ),
-        ];
     }
 
     /**

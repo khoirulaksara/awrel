@@ -14,7 +14,7 @@
    1. THEME VARIABLES
    ═══════════════════════════════════════════════ */
 
-:root {
+html[data-awrel-theme] {
     --font-sans:
         "Plus Jakarta Sans", "Satoshi", ui-sans-serif, system-ui, sans-serif,
         "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
@@ -43,10 +43,10 @@
 }
 
 /* ═══════════════════════════════════════════════
-   2. FULL-WIDTH LAYOUT & SIDEBAR
+   2. FULL-WIDTH LAYOUT & SIDEBAR (opt-in via layoutOverrides)
    ═══════════════════════════════════════════════ */
 
-.fi-main {
+html[data-awrel-theme][data-awrel-layout-overrides] .fi-main {
     max-width: none !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
@@ -55,30 +55,30 @@
 }
 
 @media (min-width: 48rem) {
-    .fi-main {
+    html[data-awrel-theme][data-awrel-layout-overrides] .fi-main {
         padding-left: 1.75rem;
         padding-right: 1.75rem;
     }
 }
 
 @media (min-width: 64rem) {
-    .fi-main {
+    html[data-awrel-theme][data-awrel-layout-overrides] .fi-main {
         padding-left: 2rem;
         padding-right: 2rem;
     }
 }
 
-.fi-sidebar.fi-sidebar-open {
+html[data-awrel-theme][data-awrel-layout-overrides] .fi-sidebar.fi-sidebar-open {
     box-shadow: none;
     border-right: 1px solid var(--color-gray-200);
     width: var(--awrel-sidebar-width, 16rem) !important;
 }
 
-.dark .fi-sidebar.fi-sidebar-open {
+html[data-awrel-theme][data-awrel-layout-overrides].dark .fi-sidebar.fi-sidebar-open {
     border-right-color: var(--color-gray-800);
 }
 
-.fi-header {
+html[data-awrel-theme][data-awrel-layout-overrides] .fi-header {
     max-width: none !important;
 }
 
@@ -86,95 +86,95 @@
    3. SURFACE & COLOR HARMONY (LIGHT / DARK)
    ═══════════════════════════════════════════════ */
 
-.fi-body {
+html[data-awrel-theme] .fi-body {
     background-color: var(--primary-50) !important;
 }
 
-.dark .fi-body {
+html[data-awrel-theme].dark .fi-body {
     background-color: color-mix(in srgb, var(--primary-950), #09090b 70%) !important;
 }
 
 /* Card & panel base */
-.fi-section:not(.fi-section-not-contained),
-.fi-wi-stats-overview-stat,
-.fi-ta-ctn {
+html[data-awrel-theme] .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme] .fi-wi-stats-overview-stat,
+html[data-awrel-theme] .fi-ta-ctn {
     border-color: var(--color-gray-200);
     background-color: #ffffff;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-.dark .fi-section:not(.fi-section-not-contained),
-.dark .fi-wi-stats-overview-stat,
-.dark .fi-ta-ctn {
+html[data-awrel-theme].dark .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme].dark .fi-wi-stats-overview-stat,
+html[data-awrel-theme].dark .fi-ta-ctn {
     border-color: var(--color-gray-800);
     background-color: var(--color-gray-900);
 }
 
 /* Elevated card surface (default) */
-html:not(.dark)[data-awrel-card-style="elevated"] .fi-section:not(.fi-section-not-contained),
-html:not(.dark)[data-awrel-card-style="elevated"] .fi-wi-stats-overview-stat,
-html:not(.dark)[data-awrel-card-style="elevated"] .fi-ta-ctn,
-html:not(.dark):not([data-awrel-card-style]) .fi-section:not(.fi-section-not-contained),
-html:not(.dark):not([data-awrel-card-style]) .fi-wi-stats-overview-stat,
-html:not(.dark):not([data-awrel-card-style]) .fi-ta-ctn,
-html:not(.dark) .fi-dropdown-panel,
-html:not(.dark) .fi-modal-window {
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="elevated"] .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="elevated"] .fi-wi-stats-overview-stat,
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="elevated"] .fi-ta-ctn,
+html[data-awrel-theme]:not(.dark):not([data-awrel-card-style]) .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme]:not(.dark):not([data-awrel-card-style]) .fi-wi-stats-overview-stat,
+html[data-awrel-theme]:not(.dark):not([data-awrel-card-style]) .fi-ta-ctn,
+html[data-awrel-theme]:not(.dark) .fi-dropdown-panel,
+html[data-awrel-theme]:not(.dark) .fi-modal-window {
     background-color: color-mix(in srgb, var(--primary-100), white 93%) !important;
     border-color: color-mix(in srgb, var(--primary-200), transparent 50%) !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03), 0 1px 3px rgba(0, 0, 0, 0.015) !important;
 }
 
-.dark[data-awrel-card-style="elevated"] .fi-section:not(.fi-section-not-contained),
-.dark[data-awrel-card-style="elevated"] .fi-wi-stats-overview-stat,
-.dark[data-awrel-card-style="elevated"] .fi-ta-ctn,
-.dark:not([data-awrel-card-style]) .fi-section:not(.fi-section-not-contained),
-.dark:not([data-awrel-card-style]) .fi-wi-stats-overview-stat,
-.dark:not([data-awrel-card-style]) .fi-ta-ctn,
-.dark .fi-dropdown-panel,
-.dark .fi-modal-window {
+html[data-awrel-theme].dark[data-awrel-card-style="elevated"] .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme].dark[data-awrel-card-style="elevated"] .fi-wi-stats-overview-stat,
+html[data-awrel-theme].dark[data-awrel-card-style="elevated"] .fi-ta-ctn,
+html[data-awrel-theme].dark:not([data-awrel-card-style]) .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme].dark:not([data-awrel-card-style]) .fi-wi-stats-overview-stat,
+html[data-awrel-theme].dark:not([data-awrel-card-style]) .fi-ta-ctn,
+html[data-awrel-theme].dark .fi-dropdown-panel,
+html[data-awrel-theme].dark .fi-modal-window {
     background-color: color-mix(in srgb, var(--primary-900), #111827 80%) !important;
     border-color: color-mix(in srgb, var(--primary-800), #1f2937 60%) !important;
 }
 
 /* Bordered card surface (Ultra-light Next.js / Vercel style) */
-html:not(.dark)[data-awrel-card-style="bordered"] .fi-body {
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="bordered"] .fi-body {
     background-color: #fafafa !important;
 }
 
-.dark[data-awrel-card-style="bordered"] .fi-body {
+html[data-awrel-theme].dark[data-awrel-card-style="bordered"] .fi-body {
     background-color: #09090b !important;
 }
 
-html:not(.dark)[data-awrel-card-style="bordered"] .fi-sidebar {
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="bordered"] .fi-sidebar {
     background-color: #ffffff !important;
     border-right-color: #e4e4e7 !important;
 }
 
-.dark[data-awrel-card-style="bordered"] .fi-sidebar {
+html[data-awrel-theme].dark[data-awrel-card-style="bordered"] .fi-sidebar {
     background-color: #09090b !important;
     border-right-color: #27272a !important;
 }
 
-html:not(.dark)[data-awrel-card-style="bordered"] .fi-section:not(.fi-section-not-contained),
-html:not(.dark)[data-awrel-card-style="bordered"] .fi-wi-stats-overview-stat,
-html:not(.dark)[data-awrel-card-style="bordered"] .fi-ta-ctn {
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="bordered"] .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="bordered"] .fi-wi-stats-overview-stat,
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="bordered"] .fi-ta-ctn {
     background-color: #ffffff !important;
     border: 1px solid #e4e4e7 !important;
     box-shadow: none !important;
 }
 
-.dark[data-awrel-card-style="bordered"] .fi-section:not(.fi-section-not-contained),
-.dark[data-awrel-card-style="bordered"] .fi-wi-stats-overview-stat,
-.dark[data-awrel-card-style="bordered"] .fi-ta-ctn {
+html[data-awrel-theme].dark[data-awrel-card-style="bordered"] .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme].dark[data-awrel-card-style="bordered"] .fi-wi-stats-overview-stat,
+html[data-awrel-theme].dark[data-awrel-card-style="bordered"] .fi-ta-ctn {
     background-color: #0a0a0c !important;
     border: 1px solid #27272a !important;
     box-shadow: none !important;
 }
 
 /* Glass card surface */
-html:not(.dark)[data-awrel-card-style="glass"] .fi-section:not(.fi-section-not-contained),
-html:not(.dark)[data-awrel-card-style="glass"] .fi-wi-stats-overview-stat,
-html:not(.dark)[data-awrel-card-style="glass"] .fi-ta-ctn {
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="glass"] .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="glass"] .fi-wi-stats-overview-stat,
+html[data-awrel-theme]:not(.dark)[data-awrel-card-style="glass"] .fi-ta-ctn {
     background-color: rgba(255, 255, 255, 0.72) !important;
     border: 1px solid rgba(255, 255, 255, 0.65) !important;
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04) !important;
@@ -182,9 +182,9 @@ html:not(.dark)[data-awrel-card-style="glass"] .fi-ta-ctn {
     -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 
-.dark[data-awrel-card-style="glass"] .fi-section:not(.fi-section-not-contained),
-.dark[data-awrel-card-style="glass"] .fi-wi-stats-overview-stat,
-.dark[data-awrel-card-style="glass"] .fi-ta-ctn {
+html[data-awrel-theme].dark[data-awrel-card-style="glass"] .fi-section:not(.fi-section-not-contained),
+html[data-awrel-theme].dark[data-awrel-card-style="glass"] .fi-wi-stats-overview-stat,
+html[data-awrel-theme].dark[data-awrel-card-style="glass"] .fi-ta-ctn {
     background-color: rgba(17, 24, 39, 0.68) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28) !important;
@@ -193,27 +193,27 @@ html:not(.dark)[data-awrel-card-style="glass"] .fi-ta-ctn {
 }
 
 /* Table headers, inputs, and sidebar harmony */
-html:not(.dark) .fi-ta-header-ctn,
-html:not(.dark) .fi-ta-header-groups-row,
-html:not(.dark) .fi-ta-empty-state {
+html[data-awrel-theme]:not(.dark) .fi-ta-header-ctn,
+html[data-awrel-theme]:not(.dark) .fi-ta-header-groups-row,
+html[data-awrel-theme]:not(.dark) .fi-ta-empty-state {
     background-color: color-mix(in srgb, var(--primary-100), white 96%) !important;
 }
 
-.dark .fi-ta-header-ctn,
-.dark .fi-ta-header-groups-row,
-.dark .fi-ta-empty-state {
+html[data-awrel-theme].dark .fi-ta-header-ctn,
+html[data-awrel-theme].dark .fi-ta-header-groups-row,
+html[data-awrel-theme].dark .fi-ta-empty-state {
     background-color: color-mix(in srgb, var(--primary-950), #111827 92%) !important;
 }
 
 /* Unified single-border input groups (.fi-input-wrp) */
-.fi-input-wrp {
+html[data-awrel-theme] .fi-input-wrp {
     border-radius: min(var(--awrel-border-radius, 0.75rem), 0.75rem);
 }
 
-.fi-input-wrp .fi-input,
-.fi-input-wrp input,
-.fi-input-wrp select,
-.fi-input-wrp textarea {
+html[data-awrel-theme] .fi-input-wrp .fi-input,
+html[data-awrel-theme] .fi-input-wrp input,
+html[data-awrel-theme] .fi-input-wrp select,
+html[data-awrel-theme] .fi-input-wrp textarea {
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
@@ -221,34 +221,34 @@ html:not(.dark) .fi-ta-empty-state {
     border-radius: 0 !important;
 }
 
-.fi-input-wrp .fi-input:focus,
-.fi-input-wrp .fi-input:focus-visible,
-.fi-input-wrp input:focus,
-.fi-input-wrp input:focus-visible,
-.fi-input-wrp select:focus,
-.fi-input-wrp select:focus-visible,
-.fi-input-wrp textarea:focus,
-.fi-input-wrp textarea:focus-visible,
-.fi-input-wrp button:focus-visible {
+html[data-awrel-theme] .fi-input-wrp .fi-input:focus,
+html[data-awrel-theme] .fi-input-wrp .fi-input:focus-visible,
+html[data-awrel-theme] .fi-input-wrp input:focus,
+html[data-awrel-theme] .fi-input-wrp input:focus-visible,
+html[data-awrel-theme] .fi-input-wrp select:focus,
+html[data-awrel-theme] .fi-input-wrp select:focus-visible,
+html[data-awrel-theme] .fi-input-wrp textarea:focus,
+html[data-awrel-theme] .fi-input-wrp textarea:focus-visible,
+html[data-awrel-theme] .fi-input-wrp button:focus-visible {
     outline: none !important;
     box-shadow: none !important;
     border: none !important;
 }
 
-html:not(.dark) .fi-input-wrp {
+html[data-awrel-theme]:not(.dark) .fi-input-wrp {
     background-color: #ffffff !important;
 }
 
-.dark .fi-input-wrp {
+html[data-awrel-theme].dark .fi-input-wrp {
     background-color: rgba(255, 255, 255, 0.04) !important;
 }
 
-html:not(.dark) .fi-sidebar {
+html[data-awrel-theme]:not(.dark) .fi-sidebar {
     background-color: color-mix(in srgb, var(--primary-100), white 90%) !important;
     border-right-color: color-mix(in srgb, var(--primary-200), transparent 50%) !important;
 }
 
-.dark .fi-sidebar {
+html[data-awrel-theme].dark .fi-sidebar {
     background-color: color-mix(in srgb, var(--primary-950), #111827 85%) !important;
     border-right-color: color-mix(in srgb, var(--primary-800), #1f2937 60%) !important;
 }
@@ -328,6 +328,10 @@ html[data-awrel-density="spacious"] .fi-wi-stats-overview-stat {
     to { opacity: 1; transform: translateY(0); }
 }
 
+html[data-awrel-theme][data-awrel-page-transition] .fi-main {
+    animation: awrel-fade-in 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes awrel-spin {
     to { transform: rotate(360deg); }
 }
@@ -379,8 +383,8 @@ html[data-awrel-density="spacious"] .fi-wi-stats-overview-stat {
     transform: translateY(-2px);
 }
 
-/* Accessible focus ring (skip inner controls inside Filament input wrappers to prevent double borders) */
-:focus-visible:not(.fi-input):not(.fi-input-wrp *) {
+/* Accessible focus ring (scoped to Awrel panels; skips inner controls inside Filament input wrappers) */
+html[data-awrel-theme] :focus-visible:not(.fi-input):not(.fi-input-wrp *) {
     outline: 2px solid var(--color-primary-500, #f59e0b);
     outline-offset: 2px;
 }
@@ -716,6 +720,9 @@ html.awrel-zen-mode .awrel-zen-pill {
 }
 
 .awrel-shortcuts-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     padding: 0;
     border: 1px solid var(--color-gray-200);
     border-radius: var(--awrel-border-radius, 1rem);
@@ -1133,12 +1140,18 @@ html[data-awrel-sticky-actions] .fi-ta-actions-header-cell::before,
     transition: stroke-dashoffset 80ms linear;
 }
 
+html[data-awrel-theme] .fi-no .fi-no-notification {
+    position: relative;
+    overflow: hidden;
+}
+
 .awrel-toast-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
     height: 3px;
-    border-radius: 0 0 0.5rem 0.5rem;
     background: var(--color-primary-500, #f59e0b);
-    animation: awrel-toast-cd 5s linear forwards;
-    margin-top: 0.25rem;
+    animation: awrel-toast-cd 6s linear forwards;
 }
 
 .dark .awrel-toast-bar {
@@ -1408,31 +1421,31 @@ html[data-awrel-ambient-gradient] .fi-body {
         radial-gradient(ellipse 45% 30% at 88% 6%, color-mix(in srgb, var(--color-primary-400, #818cf8) 8%, transparent), transparent 65%) !important;
 }
 
-/* Sleek Custom Scrollbars */
-* {
+/* Sleek Custom Scrollbars (panel-scoped) */
+html[data-awrel-theme] * {
     scrollbar-width: thin;
     scrollbar-color: rgba(156, 163, 175, 0.35) transparent;
 }
 
-.dark * {
+html[data-awrel-theme].dark * {
     scrollbar-color: rgba(107, 114, 128, 0.4) transparent;
 }
 
-::-webkit-scrollbar {
+html[data-awrel-theme] ::-webkit-scrollbar {
     width: 7px;
     height: 7px;
 }
 
-::-webkit-scrollbar-track {
+html[data-awrel-theme] ::-webkit-scrollbar-track {
     background: transparent;
 }
 
-::-webkit-scrollbar-thumb {
+html[data-awrel-theme] ::-webkit-scrollbar-thumb {
     background-color: rgba(156, 163, 175, 0.35);
     border-radius: 9999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
+html[data-awrel-theme] ::-webkit-scrollbar-thumb:hover {
     background-color: var(--color-primary-500, #f59e0b);
 }
 
@@ -1863,6 +1876,9 @@ html.awrel-zen-mode .awrel-customizer-fab {
 
 /* Raycast-style Quick Command Palette Dialog */
 .awrel-cmd-dialog {
+    position: fixed;
+    inset: 0;
+    margin: 12vh auto auto;
     padding: 0;
     border: 1px solid var(--color-gray-200);
     border-radius: var(--awrel-border-radius, 1rem);
@@ -2150,13 +2166,13 @@ html.awrel-zen-mode .awrel-customizer-fab {
     color: inherit;
 }
 
-/* Style Livewire's native NProgress bar with Awrel primary color (zero JS overhead) */
-#nprogress .bar {
+/* Style Livewire's native NProgress bar with Awrel primary color (panel-scoped) */
+html[data-awrel-theme] #nprogress .bar {
     background: var(--color-primary-500, #f59e0b) !important;
     height: 2.5px !important;
 }
 
-#nprogress .peg {
+html[data-awrel-theme] #nprogress .peg {
     box-shadow: 0 0 8px var(--color-primary-500, #f59e0b), 0 0 4px var(--color-primary-500, #f59e0b) !important;
 }
 
@@ -2164,26 +2180,26 @@ html.awrel-zen-mode .awrel-customizer-fab {
    12. PERFORMANCE & ACCESSIBILITY
    ═══════════════════════════════════════════════ */
 
-.fi-ta-ctn,
-.fi-wi-stats-overview {
+html[data-awrel-theme] .fi-ta-ctn,
+html[data-awrel-theme] .fi-wi-stats-overview {
     content-visibility: auto;
     contain-intrinsic-size: 400px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    html[data-awrel-theme] *,
+    html[data-awrel-theme] *::before,
+    html[data-awrel-theme] *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
 
-    .awrel-skeleton-bar,
-    .awrel-skeleton-card-icon,
-    .awrel-skeleton-card-value,
-    .awrel-skeleton-card-label {
+    html[data-awrel-theme] .awrel-skeleton-bar,
+    html[data-awrel-theme] .awrel-skeleton-card-icon,
+    html[data-awrel-theme] .awrel-skeleton-card-value,
+    html[data-awrel-theme] .awrel-skeleton-card-label {
         opacity: 0.5 !important;
         animation: none !important;
     }
